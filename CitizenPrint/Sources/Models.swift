@@ -49,8 +49,8 @@ enum SheetLayout: String, Codable {
 
     var localizedSummary: String {
         switch self {
-        case .sideBySide: return "15×20 cm na horizontal · 2 fotos 10×15 cm"
-        case .stacked: return "15×20 cm na vertical · 2 fotos 15×10 cm"
+        case .sideBySide: return "15×20 cm na horizontal · 2 fotos 10×15 cm · corte automático"
+        case .stacked: return "15×20 cm na vertical · 2 fotos 15×10 cm · corte automático"
         case .fullPortrait: return "15×20 cm na vertical · 1 foto 15×20 cm"
         case .fullLandscape: return "15×20 cm na horizontal · 1 foto 20×15 cm"
         }
@@ -245,5 +245,84 @@ enum SheetBuilder {
     static func fitScore(photoAspect: CGFloat, cellAspect: CGFloat) -> CGFloat {
         let ratio = photoAspect / cellAspect
         return ratio >= 1 ? 1 / ratio : ratio
+    }
+}
+
+// MARK: - Print pages (what the printer actually prints and cuts)
+
+/// Layout of one physical page sent to the printer.
+/// The CY-02 cuts the roll after every page, so each 10×15 cm photo travels as its own
+/// 4×6″ page and the printer itself performs the cut between photos.
+enum PrintPageLayout: String {
+    /// One portrait 10×15 cm photo = 4×6″ page (vertical).
+    case photoPortrait
+    /// One landscape 15×10 cm photo = 6×4″ page (horizontal).
+    case photoLandscape
+    /// One photo filling the whole sheet, printed as 15×20 cm (6×8″).
+    case fullPortrait
+    /// One photo filling the whole sheet, printed as 20×15 cm (8×6″).
+    case fullLandscape
+
+    /// Size of the page in inches, the way the photo should be viewed.
+    var uprightSizeInches: CGSize {
+        switch self {
+        case .photoPortrait: return CGSize(width: 4, height: 6)
+        case .photoLandscape: return CGSize(width: 6, height: 4)
+        case .fullPortrait: return CGSize(width: 6, height: 8)
+        case .fullLandscape: return CGSize(width: 8, height: 6)
+        }
+    }
+
+    var isLandscape: Bool {
+        uprightSizeInches.width > uprightSizeInches.height
+    }
+
+    /// True for a full 15×20 cm photo (6×8″ page); false for an individual 10×15 cm photo (4×6″ page).
+    var isFullSheet: Bool {
+        self == .fullPortrait || self == .fullLandscape
+    }
+
+    var summary: String {
+        switch self {
+        case .photoPortrait: return "10×15 cm (vertical)"
+        case .photoLandscape: return "15×10 cm (horizontal)"
+        case .fullPortrait: return "15×20 cm (vertical)"
+        case .fullLandscape: return "20×15 cm (horizontal)"
+        }
+    }
+}
+
+/// One physical page printed by the printer and cut automatically afterwards.
+struct PrintPage: Identifiable {
+    let id: String
+    /// Virtual 15×20 cm sheet (pair) this photo belongs to.
+    let sheetIndex: Int
+    let layout: PrintPageLayout
+    let photo: Photo
+}
+
+enum PrintPageBuilder {
+    /// Expands the virtual 15×20 cm sheets into the individual pages sent to the printer:
+    /// - two-up sheets (`sideBySide`, `stacked`) → one 4×6″ / 6×4″ page per photo, so the printer
+    ///   cuts each 10×15 cm photo individually (the two pages use 8″ of roll together);
+    /// - full sheets (`fullPortrait`, `fullLandscape`) → one 6×8″ / 8×6″ page per photo.
+    /// Blank halves produce no page; a duplicated photo produces a second page (a second copy).
+    static func pages(from sheets: [Sheet]) -> [PrintPage] {
+        var pages: [PrintPage] = []
+        for sheet in sheets {
+            for (position, photo) in sheet.cells.enumerated() {
+                guard let photo else { continue }
+                let layout: PrintPageLayout
+                switch sheet.layout {
+                case .sideBySide: layout = .photoPortrait
+                case .stacked: layout = .photoLandscape
+                case .fullPortrait: layout = .fullPortrait
+                case .fullLandscape: layout = .fullLandscape
+                }
+                let id = "\(sheet.index)|\(layout.rawValue)|\(position)|\(photo.id.uuidString)|\(photo.rotation)"
+                pages.append(PrintPage(id: id, sheetIndex: sheet.index, layout: layout, photo: photo))
+            }
+        }
+        return pages
     }
 }

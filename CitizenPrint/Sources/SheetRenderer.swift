@@ -4,12 +4,16 @@ import CoreGraphics
 /// Physical dimensions and rendering presets for the Citizen CY-02 media.
 enum PaperMetrics {
     static let pointsPerInch: CGFloat = 72
-    /// 6″ = 152.4 mm (across the 15×20 cm sheet is 152 mm).
+    /// 6″ = 152.4 mm (width of the roll — shared by 10×15 cm and 15×20 cm prints).
     static let paperWidthPt: CGFloat = 6 * 72
-    /// 8″ = 203.2 mm.
+    /// 8″ = 203.2 mm (cut length of a 15×20 cm photo).
     static let paperHeightPt: CGFloat = 8 * 72
+    /// 4″ = 101.6 mm (cut length of an individual 10×15 cm photo).
+    static let photoPageWidthPt: CGFloat = 4 * 72
+    /// 6″ = 152.4 mm (width of an individual 10×15 cm photo).
+    static let photoPageHeightPt: CGFloat = 6 * 72
 
-    /// Resolution used for the interactive previews (8″ → 1600 px, 6″ → 1200 px).
+    /// Resolution used for the interactive previews (8″ → 1600 px, 6″ → 1200 px, 4″ → 800 px).
     static let previewDPI: CGFloat = 200
     /// Resolution used for printing. 600 dpi keeps detail for the CY-02 high-quality mode
     /// (300 × 600 dpi) while being downsampled by the driver in high-speed mode.
@@ -19,7 +23,6 @@ enum PaperMetrics {
     /// Longest side of source images loaded for printing (pixels).
     static let maxSourcePixel: Int = 4800
 
-    static let cutMarkLengthMM: CGFloat = 3.0
     static let mmPerInch: CGFloat = 25.4
 
     /// Page orientation of a 15×20 cm sheet for the print system.
@@ -27,111 +30,189 @@ enum PaperMetrics {
         layout.isLandscape ? .landscape : .portrait
     }
 
-    /// Size in PostScript points of the oriented print page.
+    /// Size in PostScript points of the oriented 15×20 cm page (6×8″ or 8×6″).
     static func pagePoints(for orientation: PageOrientation) -> CGSize {
         switch orientation {
         case .landscape: return CGSize(width: 8 * pointsPerInch, height: 6 * pointsPerInch)
         case .portrait: return CGSize(width: 6 * pointsPerInch, height: 8 * pointsPerInch)
         }
     }
+
+    /// Size in PostScript points of the oriented 4×6″ page used for individual 10×15 cm photos.
+    static func photoPagePoints(for orientation: PageOrientation) -> CGSize {
+        switch orientation {
+        case .landscape: return CGSize(width: 6 * pointsPerInch, height: 4 * pointsPerInch)
+        case .portrait: return CGSize(width: 4 * pointsPerInch, height: 6 * pointsPerInch)
+        }
+    }
 }
 
-/// Draws sheets made of two 10×15 cm photos on a 15×20 cm canvas.
+/// Draws the virtual 15×20 cm sheets shown in the previews and the individual pages that are
+/// sent to the printer (each 10×15 cm photo on its own 4×6″ page so the CY-02 cuts it).
 /// All drawing happens in Core Graphics coordinates (origin bottom-left, y up).
 enum SheetRenderer {
 
     // MARK: Sizes
 
-    /// Pixel size of a sheet in its upright orientation.
+    /// Pixel size of a virtual sheet in its upright orientation.
     static func uprightPixelSize(_ layout: SheetLayout, dpi: CGFloat) -> CGSize {
         let s = layout.uprightSizeInches
         return CGSize(width: s.width * dpi, height: s.height * dpi)
     }
 
-    /// Pixel size of the physical page in the given orientation.
+    /// Pixel size of one printed page in its upright orientation.
+    static func uprightPixelSize(_ layout: PrintPageLayout, dpi: CGFloat) -> CGSize {
+        let s = layout.uprightSizeInches
+        return CGSize(width: s.width * dpi, height: s.height * dpi)
+    }
+
+    /// Pixel size of a 6×8″ physical page in the given orientation.
     static func pagePixelSize(_ orientation: PageOrientation, dpi: CGFloat) -> CGSize {
         let s = PaperMetrics.pagePoints(for: orientation)
         return CGSize(width: s.width / PaperMetrics.pointsPerInch * dpi,
                       height: s.height / PaperMetrics.pointsPerInch * dpi)
     }
 
-    // MARK: Public rendering API
+    /// Pixel size of a 4×6″ physical page in the given orientation.
+    static func photoPagePixelSize(_ orientation: PageOrientation, dpi: CGFloat) -> CGSize {
+        let s = PaperMetrics.photoPagePoints(for: orientation)
+        return CGSize(width: s.width / PaperMetrics.pointsPerInch * dpi,
+                      height: s.height / PaperMetrics.pointsPerInch * dpi)
+    }
 
-    /// Renders a sheet the way the user sees it (upright): 8×6″ for side-by-side, 6×8″ for stacked.
+    // MARK: Virtual sheets (preview / tests)
+
+    /// Renders a virtual 15×20 cm sheet the way the user sees it: 8×6″ for side-by-side and
+    /// full-landscape, 6×8″ for stacked and full-portrait. `showDivider` draws the dashed
+    /// on-screen line between the two individual photos of a two-up strip (never printed).
     static func render(
         sheet: Sheet,
         dpi: CGFloat,
         cropToFill: Bool,
-        cutMarks: Bool,
-        guideLine: Bool,
+        showDivider: Bool,
         imageFor: (Photo) -> CGImage?
     ) -> CGImage? {
         let size = uprightPixelSize(sheet.layout, dpi: dpi)
         guard let ctx = makeBitmapContext(size: size) else { return nil }
         draw(
-            sheet: sheet,
-            in: ctx,
-            pixelSize: size,
-            dpi: dpi,
-            cropToFill: cropToFill,
-            cutMarks: cutMarks,
-            guideLine: guideLine,
-            imageFor: imageFor
+            sheet: sheet, in: ctx, pixelSize: size, dpi: dpi,
+            cropToFill: cropToFill, showDivider: showDivider, imageFor: imageFor
         )
         return ctx.makeImage()
     }
 
-    /// Renders one full physical page for printing. When the sheet layout does not match the
-    /// page orientation used for the job, the whole sheet is rotated by 90° so it still fills
-    /// the 6×8″ paper edge to edge.
+    /// Renders a virtual sheet onto a 6×8″ physical page (tests of the composition geometry).
     static func renderPage(
         sheet: Sheet,
         pageOrientation: PageOrientation,
         dpi: CGFloat,
         cropToFill: Bool,
-        cutMarks: Bool,
         imageFor: (Photo) -> CGImage?
     ) -> CGImage? {
-        let pageSize = pagePixelSize(pageOrientation, dpi: dpi)
-        guard let ctx = makeBitmapContext(size: pageSize) else { return nil }
+        renderOnPage(
+            contentIsLandscape: sheet.layout.isLandscape,
+            pageOrientation: pageOrientation,
+            pagePixelSize: pagePixelSize(pageOrientation, dpi: dpi)
+        ) { ctx, pixelSize in
+            draw(
+                sheet: sheet, in: ctx, pixelSize: pixelSize, dpi: dpi,
+                cropToFill: cropToFill, showDivider: false, imageFor: imageFor
+            )
+        }
+    }
+
+    // MARK: Individual print pages
+
+    /// Renders one print page upright: a single 10×15 cm photo on its own 4×6″/6×4″ page,
+    /// or a full 15×20 cm photo on a 6×8″/8×6″ page. The photo fills the page (cropped) or
+    /// fits inside it with white margins.
+    static func renderPrintPage(
+        _ page: PrintPage,
+        dpi: CGFloat,
+        cropToFill: Bool,
+        imageFor: (Photo) -> CGImage?
+    ) -> CGImage? {
+        let size = uprightPixelSize(page.layout, dpi: dpi)
+        guard let ctx = makeBitmapContext(size: size) else { return nil }
+        drawPrintPage(page, in: ctx, pixelSize: size, cropToFill: cropToFill, imageFor: imageFor)
+        return ctx.makeImage()
+    }
+
+    /// Renders one print page onto the physical page used by the print job (4×6″ for 10×15 cm
+    /// photos, 6×8″ for full 15×20 cm photos). When the page orientation for the job differs
+    /// from the page's natural orientation, the content is rotated 90° so it still fills the
+    /// paper edge to edge and comes out upright after cutting.
+    static func renderPrintPage(
+        _ page: PrintPage,
+        pageOrientation: PageOrientation,
+        dpi: CGFloat,
+        cropToFill: Bool,
+        imageFor: (Photo) -> CGImage?
+    ) -> CGImage? {
+        let pixelSize = page.layout.isFullSheet
+            ? pagePixelSize(pageOrientation, dpi: dpi)
+            : photoPagePixelSize(pageOrientation, dpi: dpi)
+        return renderOnPage(
+            contentIsLandscape: page.layout.isLandscape,
+            pageOrientation: pageOrientation,
+            pagePixelSize: pixelSize
+        ) { ctx, size in
+            drawPrintPage(page, in: ctx, pixelSize: size, cropToFill: cropToFill, imageFor: imageFor)
+        }
+    }
+
+    private static func drawPrintPage(
+        _ page: PrintPage,
+        in ctx: CGContext,
+        pixelSize: CGSize,
+        cropToFill: Bool,
+        imageFor: (Photo) -> CGImage?
+    ) {
+        let canvas = CGRect(origin: .zero, size: pixelSize)
+        ctx.saveGState()
+        ctx.interpolationQuality = .high
         ctx.setFillColor(white)
-        ctx.fill(CGRect(origin: .zero, size: pageSize))
+        ctx.fill(canvas)
+        if let image = imageFor(page.photo) {
+            drawPhoto(image, rotation: page.photo.rotation, in: canvas, cropToFill: cropToFill, ctx: ctx)
+        }
+        ctx.restoreGState()
+    }
 
-        let sheetIsLandscape = sheet.layout.isLandscape
+    /// Draws upright content into a physical page, rotating it 90° when the content and the
+    /// page orientation do not match.
+    private static func renderOnPage(
+        contentIsLandscape: Bool,
+        pageOrientation: PageOrientation,
+        pagePixelSize: CGSize,
+        drawContent: (CGContext, CGSize) -> Void
+    ) -> CGImage? {
+        guard let ctx = makeBitmapContext(size: pagePixelSize) else { return nil }
+        ctx.setFillColor(white)
+        ctx.fill(CGRect(origin: .zero, size: pagePixelSize))
+
         let pageIsLandscape = pageOrientation == .landscape
-
-        if sheetIsLandscape == pageIsLandscape {
-            draw(
-                sheet: sheet, in: ctx, pixelSize: pageSize, dpi: dpi,
-                cropToFill: cropToFill, cutMarks: cutMarks, guideLine: false, imageFor: imageFor
-            )
-        } else if sheetIsLandscape && !pageIsLandscape {
-            // Landscape sheet on a portrait page: map (x, y) → (pageWidth − y, x).
-            let sheetSize = CGSize(width: pageSize.height, height: pageSize.width)
+        if contentIsLandscape == pageIsLandscape {
+            drawContent(ctx, pagePixelSize)
+        } else if contentIsLandscape && !pageIsLandscape {
+            // Landscape content on a portrait page: map (x, y) → (pageWidth − y, x).
             ctx.saveGState()
-            ctx.translateBy(x: pageSize.width, y: 0)
+            ctx.translateBy(x: pagePixelSize.width, y: 0)
             ctx.rotate(by: .pi / 2)
-            draw(
-                sheet: sheet, in: ctx, pixelSize: sheetSize, dpi: dpi,
-                cropToFill: cropToFill, cutMarks: cutMarks, guideLine: false, imageFor: imageFor
-            )
+            drawContent(ctx, CGSize(width: pagePixelSize.height, height: pagePixelSize.width))
             ctx.restoreGState()
         } else {
-            // Portrait sheet on a landscape page: map (x, y) → (y, pageHeight − x).
-            let sheetSize = CGSize(width: pageSize.height, height: pageSize.width)
+            // Portrait content on a landscape page: map (x, y) → (y, pageHeight − x).
             ctx.saveGState()
-            ctx.translateBy(x: 0, y: pageSize.height)
+            ctx.translateBy(x: 0, y: pagePixelSize.height)
             ctx.rotate(by: -.pi / 2)
-            draw(
-                sheet: sheet, in: ctx, pixelSize: sheetSize, dpi: dpi,
-                cropToFill: cropToFill, cutMarks: cutMarks, guideLine: false, imageFor: imageFor
-            )
+            drawContent(ctx, CGSize(width: pagePixelSize.height, height: pagePixelSize.width))
             ctx.restoreGState()
         }
         return ctx.makeImage()
     }
 
-    // MARK: Drawing
+    // MARK: Virtual sheet drawing
 
     private static let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
 
@@ -150,15 +231,14 @@ enum SheetRenderer {
         )
     }
 
-    /// Draws the sheet upright into `ctx`, filling `pixelSize`.
+    /// Draws a virtual sheet upright into `ctx`, filling `pixelSize`.
     static func draw(
         sheet: Sheet,
         in ctx: CGContext,
         pixelSize: CGSize,
         dpi: CGFloat,
         cropToFill: Bool,
-        cutMarks: Bool,
-        guideLine: Bool,
+        showDivider: Bool,
         imageFor: (Photo) -> CGImage?
     ) {
         let canvas = CGRect(origin: .zero, size: pixelSize)
@@ -198,29 +278,9 @@ enum SheetRenderer {
             drawPhoto(image, rotation: photo.rotation, in: rect, cropToFill: cropToFill, ctx: ctx)
         }
 
-        // Optional cut marks that are actually printed (short ticks at the sheet edges).
-        // A full-sheet 15×20 cm photo is not cut, so it never gets marks.
-        if cutMarks && sheet.layout.isTwoUp {
-            let tickLength = PaperMetrics.cutMarkLengthMM / PaperMetrics.mmPerInch * dpi
-            let lineWidth = max(2, dpi * 0.010)
-            let haloWidth = lineWidth + max(2, dpi * 0.008)
-            if sheet.layout == .sideBySide {
-                let x = pixelSize.width / 2
-                for (y0, y1) in [(CGFloat(0), tickLength), (pixelSize.height - tickLength, pixelSize.height)] {
-                    strokeLine(ctx, from: CGPoint(x: x, y: y0), to: CGPoint(x: x, y: y1), width: haloWidth, color: haloColor)
-                    strokeLine(ctx, from: CGPoint(x: x, y: y0), to: CGPoint(x: x, y: y1), width: lineWidth, color: markColor)
-                }
-            } else {
-                let y = pixelSize.height / 2
-                for (x0, x1) in [(CGFloat(0), tickLength), (pixelSize.width - tickLength, pixelSize.width)] {
-                    strokeLine(ctx, from: CGPoint(x: x0, y: y), to: CGPoint(x: x1, y: y), width: haloWidth, color: haloColor)
-                    strokeLine(ctx, from: CGPoint(x: x0, y: y), to: CGPoint(x: x1, y: y), width: lineWidth, color: markColor)
-                }
-            }
-        }
-
-        // On-screen only: dashed guide showing where the sheet will be cut.
-        if guideLine && sheet.layout.isTwoUp {
+        // On-screen only: dashed divider showing that the strip holds two individual photos
+        // (the printer cuts them automatically; this line is never printed).
+        if showDivider && sheet.layout.isTwoUp {
             let lineWidth = max(2, dpi * 0.010)
             let haloWidth = lineWidth + max(2, dpi * 0.008)
             let dash: [CGFloat] = [dpi * 0.13, dpi * 0.09]
@@ -270,19 +330,7 @@ enum SheetRenderer {
     // MARK: Line helpers
 
     private static let haloColor = CGColor(red: 0, green: 0, blue: 0, alpha: 0.55)
-    private static let markColor = CGColor(red: 1, green: 1, blue: 1, alpha: 0.95)
     private static let guideColor = CGColor(red: 1, green: 1, blue: 1, alpha: 0.95)
-
-    private static func strokeLine(_ ctx: CGContext, from: CGPoint, to: CGPoint, width: CGFloat, color: CGColor) {
-        ctx.saveGState()
-        ctx.setStrokeColor(color)
-        ctx.setLineWidth(width)
-        ctx.setLineCap(.butt)
-        ctx.move(to: from)
-        ctx.addLine(to: to)
-        ctx.strokePath()
-        ctx.restoreGState()
-    }
 
     private static func strokeDashedLine(_ ctx: CGContext, from: CGPoint, to: CGPoint, width: CGFloat, color: CGColor, dash: [CGFloat]) {
         ctx.saveGState()

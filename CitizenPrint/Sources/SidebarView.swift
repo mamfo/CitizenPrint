@@ -205,20 +205,25 @@ struct SidebarView: View {
                     .help(model.isFullSheetMode
                           ? "Disponível apenas nos modos de duas fotos por folha."
                           : "Ligado: a última folha leva duas cópias da última foto. Desligado: a segunda metade da folha fica em branco.")
-                Toggle("Imprimir marcas de corte", isOn: $model.printCutMarks)
-                    .disabled(model.isFullSheetMode)
-                    .help(model.isFullSheetMode
-                          ? "A foto 15×20 cm ocupa a folha inteira e não se corta."
-                          : "Imprime pequenas marcas nos bordos da folha para ajudar a cortar ao meio em duas fotos de 10×15 cm.")
-                Toggle("Mostrar guia de corte na pré-visualização", isOn: $model.showCutGuides)
-                    .disabled(model.isFullSheetMode)
-                    .help(model.isFullSheetMode
-                          ? "A foto 15×20 cm ocupa a folha inteira e não tem linha de corte."
-                          : "A linha tracejada aparece apenas no ecrã; nunca é impressa.")
             }
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .font(.system(size: 12.5))
+
+            if !model.isFullSheetMode {
+                HStack(alignment: .top, spacing: 7) {
+                    Image(systemName: "scissors")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.brandOrange)
+                        .padding(.top, 1)
+                    Text("A impressora corta cada foto: 2 fotos individuais 10×15 cm por cada 15×20 cm de rolo.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 1)
+                .help("Cada fotografia é enviada numa página 4×6″ (10×15 cm); a CY-02 corta o rolo depois de cada foto. Duas fotos usam 8″ de rolo, o mesmo que uma folha 15×20 cm.")
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 11)
@@ -283,16 +288,17 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(model.photos.isEmpty || model.isExporting)
-                .help("Guarda uma página PDF por folha 15×20 cm, pronta a imprimir ou arquivar (⇧⌘E)")
+                .help(model.exportHelpText)
 
                 Spacer()
 
-                Text(model.isFullSheetMode ? "1 folha = 1 foto" : "1 folha = 2 fotos")
+                Text(model.isFullSheetMode ? "1 folha = 1 foto" : "Corte automático")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.tertiary)
+                    .help(model.isFullSheetMode ? "Uma fotografia 15×20 cm por folha." : "A impressora corta cada fotografia individualmente.")
             }
 
-            Text("No diálogo de impressão confirme o papel 15×20 cm (6×8″), sem margens e a 100 %.")
+            Text(model.printPaperHint)
                 .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -337,7 +343,7 @@ struct SidebarView: View {
 
     private var summaryDetail: String {
         if model.isFullSheetMode {
-            return "Cada fotografia é impressa em 15×20 cm, uma por folha e sem necessidade de corte."
+            return "Cada fotografia é impressa em 15×20 cm, uma por folha; a impressora corta no fim de cada uma."
         }
         let saved = model.sheetsSaved
         var parts: [String] = []

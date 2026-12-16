@@ -62,11 +62,12 @@ struct MainPreviewView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            if model.showCutGuides && !model.isFullSheetMode {
+            if !model.isFullSheetMode {
                 HStack(spacing: 6) {
                     Image(systemName: "scissors")
                         .font(.system(size: 10.5, weight: .semibold))
-                    Text("Guia de corte · não sai na impressão")
+                        .foregroundStyle(Color.brandOrange)
+                    Text("Corte automático pela impressora")
                         .font(.system(size: 11, weight: .medium))
                         .lineLimit(1)
                 }
@@ -74,7 +75,7 @@ struct MainPreviewView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Capsule().fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.055)))
-                .help("A guia tracejada só existe no ecrã. Se quiser marcas impressas nos bordos, active «Imprimir marcas de corte».")
+                .help("Cada fotografia segue numa página 4×6″ (10×15 cm) e a CY-02 corta o rolo depois de cada foto. A linha tracejada na pré-visualização separa as duas fotos e não é impressa.")
             }
             Button {
                 help.value.toggle()
@@ -99,8 +100,10 @@ struct MainPreviewView: View {
         let sheets = model.sheets.count
         let photoText = photos == 1 ? "1 fotografia" : "\(photos) fotografias"
         let sheetText = sheets == 1 ? "1 folha de 15×20 cm" : "\(sheets) folhas de 15×20 cm"
-        let perSheet = model.isFullSheetMode ? "1 foto 15×20 cm por folha" : "2 fotos por folha"
-        return "\(photoText) · \(sheetText) · \(perSheet), sem margens"
+        if model.isFullSheetMode {
+            return "\(photoText) · \(sheetText) · 1 foto 15×20 cm por folha, sem margens"
+        }
+        return "\(photoText) · \(sheetText) · 2 fotos por folha, corte automático pela impressora"
     }
 
     private var importingOverlay: some View {
@@ -126,12 +129,7 @@ struct SheetCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            SheetPaperView(
-                sheet: sheet,
-                cropToFill: model.cropToFill,
-                cutMarks: model.printCutMarks,
-                showGuides: model.showCutGuides
-            )
+            SheetPaperView(sheet: sheet, cropToFill: model.cropToFill)
 
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -180,18 +178,17 @@ struct SheetBadge: View {
     }
 }
 
-/// Renders and displays one sheet of paper. The image is produced off the main thread and
-/// refreshed whenever the sheet content, crop mode, cut marks or guides change.
+/// Renders and displays one virtual 15×20 cm strip. The image is produced off the main thread
+/// and refreshed whenever the sheet content or the crop mode change. Two-up strips get a dashed
+/// divider between the two individual photos (on-screen only; the printer cuts each photo).
 struct SheetPaperView: View {
     let sheet: Sheet
     let cropToFill: Bool
-    let cutMarks: Bool
-    let showGuides: Bool
 
     @StateObject private var state = SheetPreviewState()
 
     private var renderKey: String {
-        "\(sheet.id)|\(cropToFill)|\(cutMarks)|\(showGuides)"
+        "\(sheet.id)|\(cropToFill)"
     }
 
     private var aspectRatio: CGFloat {
@@ -222,16 +219,13 @@ struct SheetPaperView: View {
         .task(id: renderKey) {
             let sheet = self.sheet
             let crop = cropToFill
-            let marks = cutMarks
-            let guides = showGuides
             let key = renderKey
             let rendered: CGImage? = await Task.detached(priority: .userInitiated) {
                 SheetRenderer.render(
                     sheet: sheet,
                     dpi: PaperMetrics.previewDPI,
                     cropToFill: crop,
-                    cutMarks: marks,
-                    guideLine: guides,
+                    showDivider: sheet.layout.isTwoUp,
                     imageFor: { $0.preview }
                 )
             }.value
@@ -255,7 +249,7 @@ struct EmptyStateView: View {
 
             Text("Arraste fotografias para aqui")
                 .font(.system(size: 23, weight: .bold))
-            Text("Duas fotos 10×15 cm em cada folha 15×20 cm — ou uma fotografia 15×20 cm inteira, quando preferir.")
+            Text("Duas fotos 10×15 cm por cada 15×20 cm de rolo, cortadas automaticamente pela impressora — ou uma fotografia 15×20 cm inteira, quando preferir.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -287,7 +281,7 @@ struct EmptyStateView: View {
             HStack(alignment: .top, spacing: 18) {
                 step(number: 1, title: "Adicione as fotos", detail: "JPEG, PNG, HEIC, TIFF…")
                 step(number: 2, title: "Confirme a disposição", detail: "lado a lado, empilhadas ou 15×20")
-                step(number: 3, title: "Imprima em 15×20 cm", detail: "2 fotos por folha ou 1 foto 15×20")
+                step(number: 3, title: "Imprima em 15×20 cm", detail: "2 fotos 10×15 ou 1 foto 15×20, com corte automático")
             }
             .padding(.top, 14)
         }
@@ -364,18 +358,18 @@ struct HelpPopover: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Como imprimir na Citizen CY-02")
                 .font(.system(size: 15, weight: .bold))
-            Text("Cada folha 15×20 cm (6×8″) leva duas fotos 10×15 cm (Lado a lado, Empilhadas e Automático) ou uma fotografia 15×20 cm inteira (modo 15×20). A app compõe a folha completa e envia-a como uma única página sem margens.")
+            Text("A CY-02 é uma impressora de rolo com cortador automático. Nos modos Lado a lado, Empilhadas e Automático, cada fotografia 10×15 cm segue como uma impressão individual de 4×6″ e a impressora corta-a sozinha; em cada 8″ de rolo (15×20 cm) seguem duas fotos. No modo 15×20, cada fotografia segue como uma página 6×8″ inteira.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 9) {
-                helpRow("printer.fill", "Escolha a impressora Citizen CY-02 e confirme o papel 6×8″ / 15×20 cm (2PC).")
-                helpRow("rectangle.dashed", "Mantenha a escala a 100 %, sem margens e sem «ajustar ao papel».")
-                helpRow("scissors", "Corte a folha ao meio pela guia para obter duas fotografias de 10×15 cm. No modo 15×20 a fotografia ocupa a folha inteira e não se corta.")
-                helpRow("crop", "No modo 15×20 com «Preencher», a foto é ajustada à proporção 3:4 do papel (recorta cerca de 11 % do lado maior); com «Caber inteira» ficam margens brancas.")
+                helpRow("printer.fill", "Escolha a impressora Citizen CY-02.")
+                helpRow("rectangle.dashed", "Confirme o papel: 4×6″ (10×15 cm) nos modos de duas fotos, ou 6×8″ (15×20 cm) no modo 15×20. Sempre sem margens, a 100 % e sem «ajustar ao papel».")
+                helpRow("scissors", "Não é preciso cortar à mão: a impressora corta cada fotografia automaticamente. A linha tracejada na pré-visualização só separa as duas fotos e nunca é impressa.")
+                helpRow("crop", "Com «Preencher», a foto é ajustada ao formato da impressão (2:3 nas fotos 10×15 cm; 3:4 nas fotos 15×20 cm), recortando o excesso; com «Caber inteira» ficam margens brancas.")
                 helpRow("slider.horizontal.3", "Qualidade (High Speed / High Quality), acabamento (Glossy / Matte) e cor definem-se nas opções do driver, dentro do diálogo de impressão.")
-                helpRow("leaf.fill", "Com duas fotos por folha poupa metade do papel e da fita de sublimação.")
+                helpRow("leaf.fill", "Com duas fotos por cada 15×20 cm de rolo poupa metade do papel e da fita de sublimação.")
             }
 
             Divider()

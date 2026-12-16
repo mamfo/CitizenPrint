@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 enum AppAlert: Identifiable {
     case error(title: String, message: String)
-    case pdfExported(url: URL, sheetCount: Int)
+    case pdfExported(url: URL, pagesDescription: String)
 
     var id: String {
         switch self {
@@ -24,8 +24,6 @@ final class AppModel: ObservableObject {
     @Published var layoutMode: LayoutMode = .sideBySide { didSet { savePreferences() } }
     @Published var cropToFill: Bool = true { didSet { savePreferences() } }
     @Published var duplicateLast: Bool = true { didSet { savePreferences() } }
-    @Published var printCutMarks: Bool = false { didSet { savePreferences() } }
-    @Published var showCutGuides: Bool = true { didSet { savePreferences() } }
     @Published private(set) var pendingImports: Int = 0
     @Published private(set) var isExporting: Bool = false
     @Published var alert: AppAlert?
@@ -44,8 +42,6 @@ final class AppModel: ObservableObject {
         static let layoutMode = "CitizenPrint.layoutMode"
         static let cropToFill = "CitizenPrint.cropToFill"
         static let duplicateLast = "CitizenPrint.duplicateLast"
-        static let printCutMarks = "CitizenPrint.printCutMarks"
-        static let showCutGuides = "CitizenPrint.showCutGuides"
     }
 
     private var isLoadingPreferences = false
@@ -61,8 +57,6 @@ final class AppModel: ObservableObject {
         }
         if defaults.object(forKey: DefaultsKey.cropToFill) != nil { cropToFill = defaults.bool(forKey: DefaultsKey.cropToFill) }
         if defaults.object(forKey: DefaultsKey.duplicateLast) != nil { duplicateLast = defaults.bool(forKey: DefaultsKey.duplicateLast) }
-        if defaults.object(forKey: DefaultsKey.printCutMarks) != nil { printCutMarks = defaults.bool(forKey: DefaultsKey.printCutMarks) }
-        if defaults.object(forKey: DefaultsKey.showCutGuides) != nil { showCutGuides = defaults.bool(forKey: DefaultsKey.showCutGuides) }
     }
 
     private func savePreferences() {
@@ -71,8 +65,6 @@ final class AppModel: ObservableObject {
         defaults.set(layoutMode.rawValue, forKey: DefaultsKey.layoutMode)
         defaults.set(cropToFill, forKey: DefaultsKey.cropToFill)
         defaults.set(duplicateLast, forKey: DefaultsKey.duplicateLast)
-        defaults.set(printCutMarks, forKey: DefaultsKey.printCutMarks)
-        defaults.set(showCutGuides, forKey: DefaultsKey.showCutGuides)
     }
 
     // MARK: Derived values
@@ -91,9 +83,33 @@ final class AppModel: ObservableObject {
         max(photos.count - sheets.count, 0)
     }
 
+    /// The physical pages sent to the printer. In the two-up modes every photo is its own
+    /// 4×6″ page (the printer cuts each 10×15 cm photo); in the 15×20 mode every photo is a
+    /// single 6×8″/8×6″ page.
+    var printPages: [PrintPage] {
+        PrintPageBuilder.pages(from: sheets)
+    }
+
     var printButtonTitle: String {
-        let count = sheets.count
-        return count == 1 ? "Imprimir 1 folha" : "Imprimir \(count) folhas"
+        if isFullSheetMode {
+            let count = sheets.count
+            return count == 1 ? "Imprimir 1 folha" : "Imprimir \(count) folhas"
+        }
+        let count = printPages.count
+        return count == 1 ? "Imprimir 1 foto" : "Imprimir \(count) fotos"
+    }
+
+    /// Note shown under the export button: the paper size the user must confirm in the print panel.
+    var printPaperHint: String {
+        isFullSheetMode
+            ? "No diálogo de impressão confirme o papel 6×8″ (15×20 cm), sem margens e a 100 %."
+            : "No diálogo de impressão confirme o papel 4×6″ (10×15 cm), sem margens e a 100 %."
+    }
+
+    var exportHelpText: String {
+        isFullSheetMode
+            ? "Guarda uma página PDF por folha 15×20 cm, pronta a imprimir ou arquivar (⇧⌘E)"
+            : "Guarda uma página PDF 4×6″ (10×15 cm) por fotografia, pronta a imprimir ou arquivar (⇧⌘E)"
     }
 
     // MARK: Adding photos
@@ -102,8 +118,8 @@ final class AppModel: ObservableObject {
         let panel = NSOpenPanel()
         panel.title = "Adicionar fotografias"
         panel.message = isFullSheetMode
-            ? "Escolha as fotografias para imprimir em folhas 15×20 cm (uma fotografia 15×20 cm por folha)."
-            : "Escolha as fotografias para imprimir em folhas 15×20 cm (duas fotos 10×15 cm por folha)."
+            ? "Escolha as fotografias para imprimir em 15×20 cm (uma fotografia 15×20 cm por folha)."
+            : "Escolha as fotografias para imprimir em 10×15 cm (duas por cada 15×20 cm de rolo; a impressora corta cada foto)."
         panel.prompt = "Adicionar"
         panel.allowsMultipleSelection = true
         panel.canChooseFiles = true
@@ -233,11 +249,18 @@ final class AppModel: ObservableObject {
     func printSheets() {
         guard !photos.isEmpty else { return }
         let currentSheets = sheets
-        let success = PrintController.run(sheets: currentSheets, cropToFill: cropToFill, cutMarks: printCutMarks)
+        let pagesCount = PrintPageBuilder.pages(from: currentSheets).count
+        let success = PrintController.run(sheets: currentSheets, cropToFill: cropToFill)
         if success {
-            showToast(currentSheets.count == 1
-                      ? "1 folha enviada para a impressora."
-                      : "\(currentSheets.count) folhas enviadas para a impressora.")
+            if isFullSheetMode {
+                showToast(currentSheets.count == 1
+                          ? "1 folha 15×20 cm enviada para a impressora."
+                          : "\(currentSheets.count) folhas 15×20 cm enviadas para a impressora.")
+            } else {
+                showToast(pagesCount == 1
+                          ? "1 foto 10×15 cm enviada para a impressora (corte automático)."
+                          : "\(pagesCount) fotos 10×15 cm enviadas para a impressora (corte automático).")
+            }
         }
     }
 
@@ -245,32 +268,35 @@ final class AppModel: ObservableObject {
 
     func exportPDF() {
         guard !photos.isEmpty, !isExporting else { return }
-        let sheetsToExport = sheets
-        guard !sheetsToExport.isEmpty else { return }
+        let pagesToExport = printPages
+        guard !pagesToExport.isEmpty else { return }
+        let fullSheetMode = isFullSheetMode
 
         let panel = NSSavePanel()
-        panel.title = "Exportar folhas em PDF"
+        panel.title = fullSheetMode ? "Exportar folhas 15×20 cm em PDF" : "Exportar fotografias 10×15 cm em PDF"
         panel.prompt = "Exportar"
-        panel.message = isFullSheetMode
-            ? "Cada página do PDF é uma folha 15×20 cm com uma fotografia 15×20 cm, pronta a imprimir."
-            : "Cada página do PDF é uma folha 15×20 cm com duas fotos 10×15 cm, pronta a imprimir."
-        panel.nameFieldStringValue = defaultPDFFileName()
+        panel.message = fullSheetMode
+            ? "Cada página do PDF é uma folha 15×20 cm (6×8″), pronta a imprimir."
+            : "Cada página do PDF é uma fotografia 10×15 cm (4×6″), impressa e cortada individualmente pela impressora."
+        panel.nameFieldStringValue = defaultPDFFileName(fullSheetMode: fullSheetMode)
         panel.allowedContentTypes = [.pdf]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         let crops = cropToFill
-        let marks = printCutMarks
+        let pagesDescription: String = fullSheetMode
+            ? (pagesToExport.count == 1 ? "1 folha 15×20 cm" : "\(pagesToExport.count) folhas 15×20 cm")
+            : (pagesToExport.count == 1 ? "1 foto 10×15 cm" : "\(pagesToExport.count) fotos 10×15 cm")
         isExporting = true
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    try PDFExporter.export(sheets: sheetsToExport, cropToFill: crops, cutMarks: marks, to: url) { photo in
+                    try PDFExporter.export(pages: pagesToExport, cropToFill: crops, to: url) { photo in
                         PhotoLoader.fullImage(for: photo, maxPixel: PaperMetrics.maxSourcePixel)
                     }
                 }.value
                 isExporting = false
-                alert = .pdfExported(url: url, sheetCount: sheetsToExport.count)
+                alert = .pdfExported(url: url, pagesDescription: pagesDescription)
             } catch {
                 try? FileManager.default.removeItem(at: url)
                 isExporting = false
@@ -279,11 +305,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func defaultPDFFileName() -> String {
+    private func defaultPDFFileName(fullSheetMode: Bool) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        return "CitizenPrint-15x20-\(formatter.string(from: Date())).pdf"
+        return fullSheetMode
+            ? "CitizenPrint-15x20-\(formatter.string(from: Date())).pdf"
+            : "CitizenPrint-10x15-\(formatter.string(from: Date())).pdf"
     }
 
     // MARK: Toast

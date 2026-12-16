@@ -1,5 +1,13 @@
 # Novidades do CitizenPrint
 
+## [1.4.0] - 2026-12-16
+
+- **Corte automático pela impressora**: nos modos Lado a lado, Empilhadas e Automático, cada fotografia 10×15 cm segue agora como uma **página individual 4×6″/6×4″**, pelo que a Citizen CY-02 imprime e corta cada foto sozinha — duas fotos individuais por cada 15×20 cm de rolo, sem cortes manuais.
+- O diálogo de impressão fica pré-configurado com o papel **4×6″ (10×15 cm)** nesses modos e **6×8″ (15×20 cm)** no modo 15×20, com lembretes actualizados.
+- A exportação PDF gera uma página por fotografia impressa (4×6″/6×4″ ou 6×8″/8×6″).
+- Removidas as opções de marcas de corte impressas e de guia de corte; a pré-visualização mostra apenas uma divisória tracejada no ecrã entre as duas fotos de cada par.
+- Resumo lateral, ajuda e textos actualizados; **222 testes automáticos** (67 novos para as páginas individuais e o corte pela impressora).
+
 ## [1.3.0] - 2026-12-16
 
 - **Marca mamfo.net Software em toda a app**: novo ícone com o símbolo da marca (gradiente azul → laranja e «M» branco), logótipo «mamfo.net SOFTWARE» na barra lateral e na janela de Definições, rodapé «© 2026 mamfo.net Software» no painel «Acerca de» e nas Definições.

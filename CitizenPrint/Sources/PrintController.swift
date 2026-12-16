@@ -1,18 +1,26 @@
 import AppKit
 import CoreGraphics
 
-/// The view handed to `NSPrintOperation`: one page per 15×20 cm sheet, printed full bleed.
-final class SheetPrintView: NSView {
-    private let sheets: [Sheet]
+/// What a print job is made of. The CY-02 is a roll printer with an automatic cutter:
+/// every page sent to it is cut off the roll.
+enum PrintJobKind {
+    /// Individual 10×15 cm photos, each on its own 4×6″ page (two pages per 15×20 cm of roll).
+    case photos10x15
+    /// Full 15×20 cm photos, each on its own 6×8″ page.
+    case photos15x20
+}
+
+/// The view handed to `NSPrintOperation`: one page per physical print page. For two-up modes
+/// each page carries a single 10×15 cm photo (4×6″), so the printer cuts every photo itself.
+final class PrintPagesView: NSView {
+    private let pages: [PrintPage]
     private let pageOrientation: PageOrientation
     private let cropToFill: Bool
-    private let cutMarks: Bool
 
-    init(sheets: [Sheet], pageOrientation: PageOrientation, cropToFill: Bool, cutMarks: Bool, frame: NSRect) {
-        self.sheets = sheets
+    init(pages: [PrintPage], pageOrientation: PageOrientation, cropToFill: Bool, frame: NSRect) {
+        self.pages = pages
         self.pageOrientation = pageOrientation
         self.cropToFill = cropToFill
-        self.cutMarks = cutMarks
         super.init(frame: frame)
     }
 
@@ -23,7 +31,7 @@ final class SheetPrintView: NSView {
     override var isFlipped: Bool { false }
 
     override func knowsPageRange(_ range: NSRangePointer) -> Bool {
-        range.pointee = NSRange(location: 1, length: max(sheets.count, 1))
+        range.pointee = NSRange(location: 1, length: max(pages.count, 1))
         return true
     }
 
@@ -33,16 +41,15 @@ final class SheetPrintView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let page = NSPrintOperation.current?.currentPage ?? 1
-        guard page >= 1, page <= sheets.count else { return }
-        let sheet = sheets[page - 1]
+        let pageNumber = NSPrintOperation.current?.currentPage ?? 1
+        guard pageNumber >= 1, pageNumber <= pages.count else { return }
+        let page = pages[pageNumber - 1]
 
-        let pageImage = SheetRenderer.renderPage(
-            sheet: sheet,
+        let pageImage = SheetRenderer.renderPrintPage(
+            page,
             pageOrientation: pageOrientation,
             dpi: PaperMetrics.printDPI,
             cropToFill: cropToFill,
-            cutMarks: cutMarks,
             imageFor: { photo in
                 PhotoLoader.fullImage(for: photo, maxPixel: PaperMetrics.maxSourcePixel)
             }
@@ -58,52 +65,64 @@ final class SheetPrintView: NSView {
 
 /// Small reminder shown at the top of the system print panel.
 final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing {
-    private let sheetCount: Int
-    private let orientation: PageOrientation
-    private let isFullSheet: Bool
+    private let pageCount: Int
+    private let kind: PrintJobKind
 
-    init(sheetCount: Int, orientation: PageOrientation, isFullSheet: Bool) {
-        self.sheetCount = sheetCount
-        self.orientation = orientation
-        self.isFullSheet = isFullSheet
+    init(pageCount: Int, kind: PrintJobKind) {
+        self.pageCount = pageCount
+        self.kind = kind
         super.init(nibName: nil, bundle: nil)
-    }
-
-    private var perSheetSummary: String {
-        isFullSheet ? "1 foto 15×20 cm por folha" : "2 fotos 10×15 cm por folha"
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
+    private var isFullSheet: Bool { kind == .photos15x20 }
+    private var noun: String { pageCount == 1 ? "foto" : "fotos" }
+    private var sheetNoun: String { pageCount == 1 ? "folha" : "folhas" }
+
+    private var summaryDescription: String {
+        isFullSheet
+            ? "\(pageCount) \(sheetNoun) de 15×20 cm · 1 foto 15×20 cm por folha · sem margens"
+            : "\(pageCount) \(noun) 10×15 cm (cortadas individualmente pela impressora) · sem margens"
+    }
+
     func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
-        [[
-            .itemName: "CitizenPrint",
-            .itemDescription: "\(sheetCount) folha\(sheetCount == 1 ? "" : "s") de 15×20 cm · \(perSheetSummary) · sem margens"
-        ]]
+        [[.itemName: "CitizenPrint", .itemDescription: summaryDescription]]
     }
 
     override func loadView() {
         title = "CitizenPrint"
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 76))
 
-        let perSheetTitle = isFullSheet ? "1 foto 15×20 por folha" : "2 fotos por folha"
-        let titleLabel = NSTextField(labelWithString: "CitizenPrint · \(sheetCount) folha\(sheetCount == 1 ? "" : "s") 15×20 cm · \(perSheetTitle)")
+        let titleText = isFullSheet
+            ? "CitizenPrint · \(pageCount) \(sheetNoun) 15×20 cm · 1 foto 15×20 por folha"
+            : "CitizenPrint · \(pageCount) \(noun) 10×15 cm · corte automático"
+        let titleLabel = NSTextField(labelWithString: titleText)
         titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         titleLabel.frame = NSRect(x: 4, y: 54, width: 412, height: 17)
         titleLabel.autoresizingMask = [.width]
         titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.toolTip = summaryDescription
 
-        let line1 = NSTextField(labelWithString: "Confirme: papel 6×8″ (15×20 cm) · sem margens · 100 %.")
+        let line1Text = isFullSheet
+            ? "Confirme: papel 6×8″ (15×20 cm) · sem margens · 100 %."
+            : "Confirme: papel 4×6″ (10×15 cm) · sem margens · 100 %."
+        let line1 = NSTextField(labelWithString: line1Text)
         line1.font = .systemFont(ofSize: 11)
         line1.textColor = .secondaryLabelColor
         line1.frame = NSRect(x: 4, y: 31, width: 412, height: 16)
         line1.autoresizingMask = [.width]
         line1.lineBreakMode = .byTruncatingTail
-        line1.toolTip = "Escolha a impressora Citizen CY-02 e confirme o papel 6×8″ (15×20 cm), sem margens e a 100 %."
+        line1.toolTip = isFullSheet
+            ? "Escolha a impressora Citizen CY-02 e confirme o papel 6×8″ (15×20 cm), sem margens e a 100 %."
+            : "Escolha a impressora Citizen CY-02 e confirme o papel 4×6″ (10×15 cm), sem margens e a 100 %."
 
-        let line2 = NSTextField(labelWithString: "Se a pré-visualização mostrar a folha rodada, não é preciso mudar nada.")
+        let line2Text = isFullSheet
+            ? "Se a pré-visualização mostrar a folha rodada, não é preciso mudar nada."
+            : "A impressora corta cada foto automaticamente; não é preciso cortar à mão."
+        let line2 = NSTextField(labelWithString: line2Text)
         line2.font = .systemFont(ofSize: 11)
         line2.textColor = .secondaryLabelColor
         line2.frame = NSRect(x: 4, y: 9, width: 412, height: 16)
@@ -111,7 +130,7 @@ final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing
         line2.lineBreakMode = .byTruncatingTail
         line2.toolTip = isFullSheet
             ? "A pré-visualização do sistema pode mostrar a folha rodada; a impressão sai sempre com a fotografia completa."
-            : "A pré-visualização do sistema pode mostrar a folha rodada; a impressão sai sempre com as duas fotos completas."
+            : "Cada fotografia segue como uma página 4×6″ (10×15 cm); a CY-02 corta o rolo depois de cada foto. Duas fotos usam 8″ de rolo (o mesmo que uma folha 15×20 cm)."
 
         container.addSubview(titleLabel)
         container.addSubview(line1)
@@ -128,28 +147,37 @@ enum PrintController {
     private static let defaultsKey = "CitizenPrint.LastPrintInfo.v1"
     private static let skippedKeys: Set<String> = ["NSPrinter", "NSPaperSize", "NSPrintTime", "NSSavePath", "NSJobSavingURL"]
 
-    // MARK: Job orientation
+    // MARK: Job geometry
 
-    /// Orientation of the 6×8″ page used for the whole job. When the job mixes both layouts
-    /// (automatic mode), the majority wins and sheets of the other layout are rotated into the page.
-    static func jobOrientation(for sheets: [Sheet]) -> PageOrientation {
-        let landscape = sheets.filter { $0.layout.isLandscape }.count
-        let portrait = sheets.count - landscape
+    /// A job is either individual 10×15 cm photos (4×6″ pages) or full 15×20 cm photos (6×8″ pages).
+    static func jobKind(for pages: [PrintPage]) -> PrintJobKind {
+        pages.contains(where: { !$0.layout.isFullSheet }) ? .photos10x15 : .photos15x20
+    }
+
+    /// Orientation of the physical page used for the whole job. When a job mixes portrait and
+    /// landscape photos (automatic mode), the majority wins and pages of the other orientation
+    /// are rotated into the page.
+    static func jobOrientation(for pages: [PrintPage]) -> PageOrientation {
+        let landscape = pages.filter { $0.layout.isLandscape }.count
+        let portrait = pages.count - landscape
         return landscape >= portrait ? .landscape : .portrait
     }
 
     // MARK: Print info
 
-    /// Builds the `NSPrintInfo` for a 6×8″ (15×20 cm) borderless sheet.
-    static func makePrintInfo(orientation: PageOrientation) -> NSPrintInfo {
+    /// Builds the `NSPrintInfo` for the job: 4×6″ (10×15 cm) pages for individual photos or
+    /// 6×8″ (15×20 cm) pages for full-sheet photos, always borderless and at 100 %.
+    static func makePrintInfo(kind: PrintJobKind, orientation: PageOrientation) -> NSPrintInfo {
         let info = loadSavedPrintInfo() ?? NSPrintInfo(dictionary: [:])
-        configure(info, orientation: orientation)
+        configure(info, kind: kind, orientation: orientation)
         return info
     }
 
-    static func configure(_ info: NSPrintInfo, orientation: PageOrientation) {
-        // Paper size is always given in portrait (6×8″); the orientation then rotates the page.
-        info.paperSize = NSSize(width: PaperMetrics.paperWidthPt, height: PaperMetrics.paperHeightPt)
+    static func configure(_ info: NSPrintInfo, kind: PrintJobKind, orientation: PageOrientation) {
+        // Paper size is always given in portrait (4×6″ or 6×8″); the orientation then rotates the page.
+        info.paperSize = kind == .photos10x15
+            ? NSSize(width: PaperMetrics.photoPageWidthPt, height: PaperMetrics.photoPageHeightPt)
+            : NSSize(width: PaperMetrics.paperWidthPt, height: PaperMetrics.paperHeightPt)
         info.orientation = orientation == .landscape ? .landscape : .portrait
         info.leftMargin = 0
         info.rightMargin = 0
@@ -201,30 +229,31 @@ enum PrintController {
 
     // MARK: Running the job
 
-    /// Shows the standard macOS print panel (application modal) with the 6×8″ full-bleed preset.
-    /// Returns `true` when the job was sent to the printer or saved from the panel.
+    /// Shows the standard macOS print panel (application modal) with the right page preset.
+    /// Each virtual 15×20 cm sheet of a two-up mode becomes two 4×6″ pages (one photo each), so
+    /// the CY-02 prints and cuts two individual 10×15 cm photos. Full-sheet sheets become one
+    /// 6×8″ page each. Returns `true` when the job was sent to the printer or saved from the panel.
     @discardableResult
-    static func run(sheets: [Sheet], cropToFill: Bool, cutMarks: Bool) -> Bool {
-        guard !sheets.isEmpty else { return false }
-        let orientation = jobOrientation(for: sheets)
-        let info = makePrintInfo(orientation: orientation)
-        let view = SheetPrintView(
-            sheets: sheets,
+    static func run(sheets: [Sheet], cropToFill: Bool) -> Bool {
+        let pages = PrintPageBuilder.pages(from: sheets)
+        guard !pages.isEmpty else { return false }
+        let kind = jobKind(for: pages)
+        let orientation = jobOrientation(for: pages)
+        let info = makePrintInfo(kind: kind, orientation: orientation)
+        let view = PrintPagesView(
+            pages: pages,
             pageOrientation: orientation,
             cropToFill: cropToFill,
-            cutMarks: cutMarks,
             frame: NSRect(origin: .zero, size: info.paperSize)
         )
         let operation = NSPrintOperation(view: view, printInfo: info)
         operation.showsPrintPanel = true
         operation.showsProgressPanel = true
-        operation.jobTitle = "CitizenPrint – \(sheets.count) folha\(sheets.count == 1 ? "" : "s") 15×20 cm"
+        operation.jobTitle = kind == .photos10x15
+            ? "CitizenPrint – \(pages.count) \(pages.count == 1 ? "foto" : "fotos") 10×15 cm (corte automático)"
+            : "CitizenPrint – \(pages.count) \(pages.count == 1 ? "folha" : "folhas") 15×20 cm"
         operation.printPanel.addAccessoryController(
-            PrintReminderController(
-                sheetCount: sheets.count,
-                orientation: orientation,
-                isFullSheet: sheets.contains(where: { $0.isFullSheet })
-            )
+            PrintReminderController(pageCount: pages.count, kind: kind)
         )
 
         let success = operation.run()

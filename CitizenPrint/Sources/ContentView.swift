@@ -42,11 +42,10 @@ struct ContentView: View {
                 message: Text(message),
                 dismissButton: .default(Text("OK"))
             )
-        case .pdfExported(let url, let sheetCount):
-            let sheetsText = sheetCount == 1 ? "1 folha de 15×20 cm" : "\(sheetCount) folhas de 15×20 cm"
+        case .pdfExported(let url, let pagesDescription):
             return Alert(
                 title: Text("PDF exportado"),
-                message: Text("\(sheetsText) guardadas em «\(url.lastPathComponent)»."),
+                message: Text("PDF com \(pagesDescription) guardado em «\(url.lastPathComponent)»."),
                 primaryButton: .default(Text("Mostrar no Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 },
