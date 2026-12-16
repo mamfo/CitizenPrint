@@ -573,6 +573,30 @@ enum RenderTests {
         check(PrintController.jobOrientation(for: PrintPageBuilder.pages(from: [fullPortraitSheet, fullLandscapeSheet])) == .landscape, "job 15×20 misto (empate) → landscape")
         check(PrintController.jobOrientation(for: fullPages.filter { $0.layout == .fullLandscape }) == .landscape, "job 15×20 só horizontal → landscape")
 
+        // Citizen CY-02: formatos múltiplos do driver (2 fotos 10×15 cm por folha 15×20 cm, com corte por fotografia).
+        check(PrintController.isCitizenCYPrinterName("Citizen CY"), "deteta a impressora Citizen CY")
+        check(PrintController.isCitizenCYPrinterName("CITIZEN_CY_02"), "deteta a fila CITIZEN_CY_02")
+        check(PrintController.isCitizenCYPrinterName("CY-02"), "deteta a fila CY-02")
+        check(!PrintController.isCitizenCYPrinterName("EPSON WF-7830 Series"), "Epson não é confundido com Citizen CY")
+        check(!PrintController.isCitizenCYPrinterName("Mercury Printer"), "nome com 'cy' no meio não é confundido")
+        check(PrintController.citizenFormat(kind: .photos10x15, orientation: .portrait) == .pairPortrait, "fotos verticais → formato PR (4x6)x2")
+        check(PrintController.citizenFormat(kind: .photos10x15, orientation: .landscape) == .pairLandscape, "fotos horizontais → formato (6x4)x2")
+        check(PrintController.citizenFormat(kind: .photos15x20, orientation: .portrait) == .fullSheet, "fotos 15×20 → formato (6x8)")
+        check(PrintController.citizenFormat(kind: .photos15x20, orientation: .landscape) == .fullSheet, "fotos 20×15 → formato (6x8)")
+        check(CitizenCYFormat.pairPortrait.paperPPDName == "102x153mmx2" && CitizenCYFormat.pairPortrait.paperDisplayName == "PR (4x6)x2", "papel PPD PR (4x6)x2 = 102x153mmx2")
+        check(CitizenCYFormat.pairLandscape.paperPPDName == "153x102mmx2" && CitizenCYFormat.pairLandscape.paperDisplayName == "(6x4)x2", "papel PPD (6x4)x2 = 153x102mmx2")
+        check(CitizenCYFormat.fullSheet.paperPPDName == "153x204mm" && CitizenCYFormat.fullSheet.paperDisplayName == "(6x8)", "papel PPD (6x8) = 153x204mm")
+        check(PrintController.citizenPaperDisplayName(kind: .photos10x15, orientation: .portrait) == "PR (4x6)x2", "nome do papel no diálogo (fotos verticais)")
+        check(PrintController.citizenPaperDisplayName(kind: .photos10x15, orientation: .landscape) == "(6x4)x2", "nome do papel no diálogo (fotos horizontais)")
+        check(PrintController.citizenPaperDisplayName(kind: .photos15x20, orientation: .landscape) == "(6x8)", "nome do papel no diálogo (15×20)")
+        let epsonInfo = PrintController.makePrintInfo(kind: .photos10x15, orientation: .portrait)
+        if !PrintController.isCitizenCYPrinterName(epsonInfo.printer.name) {
+            check(PrintController.activeCitizenFormat(kind: .photos10x15, orientation: .portrait, info: epsonInfo) == nil, "noutra impressora não usa formato Citizen")
+        }
+        check(PrintController.citizenFormat(kind: PrintController.jobKind(for: sideJobPages), orientation: PrintController.jobOrientation(for: sideJobPages)) == .pairPortrait, "trabalho lado a lado → PR (4x6)x2")
+        check(PrintController.citizenFormat(kind: PrintController.jobKind(for: stackedJobPages), orientation: PrintController.jobOrientation(for: stackedJobPages)) == .pairLandscape, "trabalho empilhado → (6x4)x2")
+        check(PrintController.citizenFormat(kind: PrintController.jobKind(for: fullJobPages), orientation: PrintController.jobOrientation(for: fullJobPages)) == .fullSheet, "trabalho 15×20 → (6x8)")
+
         // As opções escolhidas no diálogo ficam guardadas e são reaplicadas na impressão seguinte.
         PrintController.forgetSavedPrintInfo()
         let savedLandscape = PrintController.makePrintInfo(kind: .photos15x20, orientation: .landscape)

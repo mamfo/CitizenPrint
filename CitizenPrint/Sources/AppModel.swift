@@ -22,7 +22,6 @@ final class AppModel: ObservableObject {
 
     @Published var photos: [Photo] = []
     @Published var layoutMode: LayoutMode = .sideBySide { didSet { savePreferences() } }
-    @Published var duplicateLast: Bool = true { didSet { savePreferences() } }
     @Published private(set) var pendingImports: Int = 0
     @Published private(set) var isExporting: Bool = false
     @Published var alert: AppAlert?
@@ -39,7 +38,6 @@ final class AppModel: ObservableObject {
 
     private enum DefaultsKey {
         static let layoutMode = "CitizenPrint.layoutMode"
-        static let duplicateLast = "CitizenPrint.duplicateLast"
     }
 
     private var isLoadingPreferences = false
@@ -53,14 +51,12 @@ final class AppModel: ObservableObject {
         if let raw = defaults.string(forKey: DefaultsKey.layoutMode), let mode = LayoutMode(rawValue: raw) {
             layoutMode = mode
         }
-        if defaults.object(forKey: DefaultsKey.duplicateLast) != nil { duplicateLast = defaults.bool(forKey: DefaultsKey.duplicateLast) }
     }
 
     private func savePreferences() {
         guard !isLoadingPreferences else { return }
         let defaults = UserDefaults.standard
         defaults.set(layoutMode.rawValue, forKey: DefaultsKey.layoutMode)
-        defaults.set(duplicateLast, forKey: DefaultsKey.duplicateLast)
     }
 
     // MARK: Derived values
@@ -71,7 +67,9 @@ final class AppModel: ObservableObject {
     var isFullSheetMode: Bool { layoutMode == .fullSheet }
 
     var sheets: [Sheet] {
-        SheetBuilder.sheets(photos: photos, mode: layoutMode, duplicateLast: duplicateLast)
+        // The last photo is always duplicated for an odd count in the two-up modes: the CY-02
+        // multiple-layout papers need complete pairs (two photos per 15×20 cm sheet).
+        SheetBuilder.sheets(photos: photos, mode: layoutMode, duplicateLast: true)
     }
 
     /// Number of 15×20 cm sheets avoided by placing two photos on each sheet.
@@ -95,11 +93,20 @@ final class AppModel: ObservableObject {
         return count == 1 ? "Imprimir 1 foto" : "Imprimir \(count) fotos"
     }
 
-    /// Note shown under the export button: the paper size the user must confirm in the print panel.
+    /// Note shown under the export button: the paper the user must confirm in the print panel.
+    /// With a Citizen CY-02 installed it names the driver's paper ("PR (4x6)x2", "(6x4)x2" or "(6x8)").
     var printPaperHint: String {
-        isFullSheetMode
-            ? "No diálogo de impressão confirme o papel 6×8″ (15×20 cm), sem margens e a 100 %."
-            : "No diálogo de impressão confirme o papel 4×6″ (10×15 cm), sem margens e a 100 %."
+        let currentPages = printPages
+        guard !currentPages.isEmpty else { return "" }
+        let kind = PrintController.jobKind(for: currentPages)
+        let orientation = PrintController.jobOrientation(for: currentPages)
+        if PrintController.hasCitizenCYPrinter {
+            let paper = PrintController.citizenPaperDisplayName(kind: kind, orientation: orientation)
+            return "No diálogo de impressão confirme o papel \(paper), sem margens e a 100 %."
+        }
+        return kind == .photos10x15
+            ? "No diálogo de impressão confirme o papel 4×6″ (10×15 cm), sem margens e a 100 %."
+            : "No diálogo de impressão confirme o papel 6×8″ (15×20 cm), sem margens e a 100 %."
     }
 
     var exportHelpText: String {

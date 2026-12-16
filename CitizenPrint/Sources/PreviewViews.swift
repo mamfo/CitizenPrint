@@ -356,18 +356,18 @@ struct HelpPopover: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Como imprimir na Citizen CY-02")
                 .font(.system(size: 15, weight: .bold))
-            Text("A CY-02 é uma impressora de rolo com cortador automático. Nos modos Lado a lado, Empilhadas e Automático, cada fotografia 10×15 cm segue como uma impressão individual de 4×6″ e a impressora corta-a sozinha; em cada 8″ de rolo (15×20 cm) seguem duas fotos. No modo 15×20, cada fotografia segue como uma página 6×8″ inteira.")
+            Text("A app ajusta cada fotografia ao formato 10×15 cm (sem margens) e envia-as em pares para a Citizen CY-02 no formato múltiplo do próprio driver: PR (4x6)x2 nas fotos verticais ou (6x4)x2 nas horizontais. A CY-02 imprime as duas na mesma folha 15×20 cm e corta a folha em duas fotografias individuais de 10×15 cm. No modo 15×20 usa o papel (6x8): uma fotografia 15×20 cm por folha, cortada pela impressora.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 9) {
-                helpRow("printer.fill", "Escolha a impressora Citizen CY-02.")
-                helpRow("rectangle.dashed", "Confirme o papel: 4×6″ (10×15 cm) nos modos de duas fotos, ou 6×8″ (15×20 cm) no modo 15×20. Sempre sem margens, a 100 % e sem «ajustar ao papel».")
-                helpRow("scissors", "Não é preciso cortar à mão: a impressora corta cada fotografia automaticamente. A linha tracejada na pré-visualização só separa as duas fotos e nunca é impressa.")
-                helpRow("crop", "Impressão sempre sem margens: a foto enche a página de bordo a bordo. Se a proporção da foto for diferente da do formato (2:3 nas fotos 10×15 cm; 3:4 nas fotos 15×20 cm), o excesso é recortado ao centro.")
+                helpRow("printer.fill", "Escolha a impressora Citizen CY-02 (a app já a pré-seleciona se o driver estiver instalado).")
+                helpRow("rectangle.dashed", "Confirme o papel indicado no lembrete: PR (4x6)x2 ou (6x4)x2 nos modos de duas fotos, ou (6x8) no modo 15×20. Sempre sem margens, a 100 % e sem «ajustar ao papel».")
+                helpRow("scissors", "A CY-02 faz o corte por fotografia: imprime as duas fotos 10×15 cm na folha 15×20 cm e corta-a em duas fotografias individuais. Não é preciso cortar à mão; a linha tracejada na pré-visualização só separa as duas fotos e nunca é impressa.")
+                helpRow("crop", "Impressão sempre sem margens: cada foto é ajustada para encher a sua área 10×15 cm de bordo a bordo. Se a proporção da foto for diferente da do formato (2:3 nas fotos 10×15 cm; 3:4 nas fotos 15×20 cm), o excesso é recortado ao centro.")
                 helpRow("slider.horizontal.3", "Qualidade (High Speed / High Quality), acabamento (Glossy / Matte) e cor definem-se nas opções do driver, dentro do diálogo de impressão.")
-                helpRow("leaf.fill", "Com duas fotos por cada 15×20 cm de rolo poupa metade do papel e da fita de sublimação.")
+                helpRow("leaf.fill", "Com duas fotos por cada folha 15×20 cm poupa metade do papel e da fita de sublimação; se o número de fotos for ímpar, a última é repetida para completar o par.")
             }
 
             Divider()

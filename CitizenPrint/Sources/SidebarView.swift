@@ -201,28 +201,20 @@ struct SidebarView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Toggle("Duplicar a última foto se o número for ímpar", isOn: $model.duplicateLast)
-                .toggleStyle(.checkbox)
-                .controlSize(.small)
-                .font(.system(size: 12.5))
-                .disabled(model.isFullSheetMode)
-                .help(model.isFullSheetMode
-                      ? "Disponível apenas nos modos de duas fotos por folha."
-                      : "Ligado: a última folha leva duas cópias da última foto. Desligado: a segunda metade da folha fica em branco.")
-
             if !model.isFullSheetMode {
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: "scissors")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.brandOrange)
                         .padding(.top, 1)
-                    Text("Impressão sem margens: a foto enche a página 10×15 cm. A impressora corta cada foto (2 por cada 15×20 cm de rolo).")
+                    Text("Cada folha 15×20 cm leva 2 fotos 10×15 cm: a CY-02 imprime as duas e corta-as automaticamente, uma a uma.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, 1)
-                .help("Cada fotografia é enviada numa página 4×6″ (10×15 cm) e preenche-a de bordo a bordo, sem margens. Se a proporção da foto diferir da do papel, o excesso é recortado ao centro. A CY-02 corta o rolo depois de cada foto; duas fotos usam 8″ de rolo, o mesmo que uma folha 15×20 cm.")
+                .help("As fotografias são ajustadas (sem margens, com recorte central se for preciso) ao formato 10×15 cm. A app envia-as em pares no formato múltiplo do driver Citizen CY: PR (4x6)x2 para fotos verticais ou (6x4)x2 para fotos horizontais — a CY-02 imprime as duas na mesma folha 15×20 cm e corta a folha em duas fotografias de 10×15 cm. Se o número de fotos for ímpar, a última é repetida para completar o par.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 16)
@@ -349,12 +341,10 @@ struct SidebarView: View {
         var parts: [String] = []
         if saved > 0 {
             parts.append(saved == 1 ? "Poupa 1 folha face a imprimir uma foto por folha." : "Poupa \(saved) folhas face a imprimir uma foto por folha.")
-        } else if model.photos.count == 1 && !model.duplicateLast {
-            parts.append("A segunda metade da folha fica em branco.")
         } else if model.photos.count == 1 {
             parts.append("A mesma foto sai duas vezes nesta folha.")
         }
-        if model.photos.count % 2 == 1 && model.duplicateLast && model.photos.count > 1 {
+        if model.photos.count % 2 == 1 && model.photos.count > 1 {
             parts.append("A última foto é repetida para completar a folha.")
         }
         if parts.isEmpty { parts.append("Duas fotos em cada folha: menos papel e menos fita.") }

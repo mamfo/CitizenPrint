@@ -1,5 +1,14 @@
 # Novidades do CitizenPrint
 
+## [1.7.0] - 2026-12-16
+
+- **Impressão 2-up no driver Citizen CY-02 (como no vídeo / LinkServer)**: nos modos de duas fotos, a app passa a usar os **formatos múltiplos do driver macOS da CY-02** — **PR (4x6)x2** nas fotos verticais e **(6x4)x2** nas fotos horizontais (papéis PPD `102x153mmx2` e `153x102mmx2`). Envia as fotografias em pares de páginas 10×15 cm e a CY-02 **imprime as duas na mesma folha 15×20 cm e corta a folha em duas fotografias individuais de 10×15 cm** (corte automático por fotografia, sem cortes manuais).
+- No modo 15×20, a app seleciona o papel **(6x8)** (PPD `153x204mm`): uma fotografia 15×20 cm (ou 20×15 cm) por folha, cortada pela impressora no fim.
+- A **Citizen CY-02 é pré-selecionada automaticamente** quando o driver está instalado; noutras impressoras a app mantém o fallback para páginas 4×6″/6×8″ comuns.
+- As fotos continuam a ser ajustadas para preencher por completo a área 10×15 cm **sem margens** (recorte central quando a proporção é diferente); em trabalhos mistos, as páginas da orientação minoritária são rodadas na página.
+- A última foto ímpar é sempre repetida para completar o par (removida a opção de duplicação, porque o formato múltiplo da CY-02 trabalha aos pares); os lembretes do painel de impressão indicam o papel exato do driver (`PR (4x6)x2`, `(6x4)x2` ou `(6x8)`) e explicam o corte automático.
+- Interface e ajuda actualizadas (sem interruptores de opções; texto sobre o corte por fotografia e o formato múltiplo); **239 testes automáticos** (19 novos para a deteção da CY-02, formatos múltiplos, nomes PPD e mapeamento de orientação).
+
 ## [1.6.0] - 2026-12-16
 
 - **Impressão sempre sem margens (borderless)**: as fotografias enchem agora a página de bordo a bordo em todos os formatos. Foi removida a opção «Caber inteira», que deixava margens brancas; quando a proporção da foto difere da do papel (2:3 nas fotos 10×15 cm; 3:4 nas fotos 15×20 cm), o excesso é recortado simetricamente ao centro.
