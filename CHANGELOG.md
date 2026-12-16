@@ -1,5 +1,11 @@
 # Novidades do CitizenPrint
 
+## [1.5.1] - 2026-12-16
+
+- **Menu lateral corrigido**: o conteúdo da barra lateral (logótipo, lista de fotos, opções, resumo e botões) fica agora centrado com margens iguais de 16 px à esquerda e à direita.
+- O seletor de disposição (Lado a lado / Empilhadas / 15×20 / Automático) foi compactado para caber na largura da barra; era o seu tamanho mínimo que empurrava todo o conteúdo 16 px para a esquerda, deixando-o encostado e cortado no bordo da janela.
+- A barra lateral passa a recortar o conteúdo nos seus limites, pelo que nenhum controlo futuro poderá voltar a deslocar ou cortar o menu.
+
 ## [1.5.0] - 2026-12-16
 
 - A janela da app abre sempre **centrada no ecrã principal** (o do menu bar), mesmo que a última posição guardada estivesse noutro monitor ou parcialmente fora do ecrã — o menu lateral aparece sempre por inteiro.

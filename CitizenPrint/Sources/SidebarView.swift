@@ -51,7 +51,10 @@ struct SidebarView: View {
             Divider().padding(.horizontal, 16)
             footerSection
         }
-        .frame(width: 344)
+        // Largura fixa da barra lateral; o alinhamento à esquerda e o recorte garantem que
+        // nenhum controlo mais largo desloca ou corta o conteúdo (margens de 16 px dos dois lados).
+        .frame(width: 344, alignment: .topLeading)
+        .clipped()
         .background(Theme.sidebarBackground(colorScheme))
     }
 
@@ -189,6 +192,9 @@ struct SidebarView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            // O seletor segmentado tem de caber nos 312 px úteis da barra lateral; sem isto
+            // o seu tamanho mínimo empurrava todo o conteúdo para a esquerda (cortado).
+            .controlSize(.small)
 
             Text(model.layoutMode.explanation)
                 .font(.system(size: 11.5))
