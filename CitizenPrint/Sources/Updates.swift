@@ -13,6 +13,7 @@ enum AppInfo {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
     }
 
+    static let websiteURL = URL(string: "https://mamfo.net")!
     static let projectURL = URL(string: "https://github.com/mamfo/CitizenPrint")!
     static let releasesURL = URL(string: "https://github.com/mamfo/CitizenPrint/releases")!
     static let feedURL = URL(string: "https://github.com/mamfo/CitizenPrint/releases/latest/download/appcast.xml")!
@@ -104,12 +105,16 @@ struct UpdateSettingsView: View {
                     .resizable()
                     .frame(width: 54, height: 54)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("CitizenPrint")
-                        .font(.system(size: 17, weight: .bold))
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("CitizenPrint")
+                            .font(.system(size: 17, weight: .bold))
+                        Spacer(minLength: 4)
+                        BrandLockup(markSize: 17, showSoftware: false)
+                    }
                     Text("Versão \(AppInfo.version) (build \(AppInfo.build))")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
-                    Text("Duas fotografias 10×15 cm por folha 15×20 cm para a Citizen CY-02.")
+                    Text("Fotos 10×15 cm e 15×20 cm para a Citizen CY-02.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                 }
@@ -169,6 +174,13 @@ struct UpdateSettingsView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                BrandCredit()
+                Spacer(minLength: 0)
+                Link("mamfo.net", destination: AppInfo.websiteURL)
+                    .font(.system(size: 11, weight: .semibold))
             }
         }
         .padding(22)

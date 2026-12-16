@@ -270,10 +270,18 @@ struct EmptyStateView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 18)
                     .frame(height: 38)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.brandStrong))
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(LinearGradient.brandButton))
                     .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
             .buttonStyle(PressableButtonStyle())
+            .padding(.top, 2)
+
+            HStack(spacing: 6) {
+                Text("Um produto")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                BrandLockup(markSize: 17, showSoftware: false)
+            }
             .padding(.top, 2)
 
             HStack(alignment: .top, spacing: 18) {
@@ -376,6 +384,13 @@ struct HelpPopover: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                BrandCredit()
+                Spacer(minLength: 0)
+                Link("mamfo.net", destination: AppInfo.websiteURL)
+                    .font(.system(size: 11, weight: .semibold))
+            }
         }
         .padding(18)
         .frame(width: 372)

@@ -1,5 +1,11 @@
 # Novidades do CitizenPrint
 
+## [1.3.0] - 2026-12-16
+
+- **Marca mamfo.net Software em toda a app**: novo ícone com o símbolo da marca (gradiente azul → laranja e «M» branco), logótipo «mamfo.net SOFTWARE» na barra lateral e na janela de Definições, rodapé «© 2026 mamfo.net Software» no painel «Acerca de» e nas Definições.
+- Botões principais com o gradiente azul da marca; ligações para [mamfo.net](https://mamfo.net) na Ajuda, nas Definições e no menu Ajuda; crédito de marca no ecrã inicial e na Ajuda.
+- `NSHumanReadableCopyright` actualizado para «© 2026 mamfo.net Software · CitizenPrint».
+
 ## [1.2.0] - 2026-12-16
 
 - Nova disposição **15×20**: uma fotografia por folha, impressa em 15×20 cm inteira — na vertical (15×20 cm) para fotos verticais e na horizontal (20×15 cm) para fotos horizontais, sem linha de corte.

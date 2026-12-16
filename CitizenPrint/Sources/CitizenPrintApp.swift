@@ -67,6 +67,10 @@ struct CitizenPrintApp: App {
                 .disabled(model.photos.isEmpty)
             }
             CommandGroup(replacing: .help) {
+                Button("Website mamfo.net") {
+                    NSWorkspace.shared.open(AppInfo.websiteURL)
+                }
+                Divider()
                 Button("Página do Projecto no GitHub") {
                     NSWorkspace.shared.open(AppInfo.projectURL)
                 }

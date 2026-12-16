@@ -12,13 +12,6 @@ extension Color {
             : NSColor(red: 0.03, green: 0.38, blue: 0.85, alpha: 1)
     })
 
-    /// Fill colour for prominent action buttons (white text on top in both appearances).
-    static let brandStrong = Color(nsColor: NSColor(name: nil) { appearance in
-        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        return isDark
-            ? NSColor(red: 0.10, green: 0.42, blue: 0.92, alpha: 1)
-            : NSColor(red: 0.03, green: 0.38, blue: 0.85, alpha: 1)
-    })
 }
 
 enum Theme {
@@ -49,6 +42,7 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            brandBar
             header
             addButtonRow
             photoList
@@ -59,6 +53,25 @@ struct SidebarView: View {
         }
         .frame(width: 344)
         .background(Theme.sidebarBackground(colorScheme))
+    }
+
+    // MARK: Brand
+
+    private var brandBar: some View {
+        HStack(alignment: .center, spacing: 8) {
+            BrandLockup(markSize: 26)
+            Spacer(minLength: 4)
+            Text("v\(AppInfo.version)")
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Color.primary.opacity(0.05)))
+                .help("CitizenPrint \(AppInfo.version) (build \(AppInfo.build)) · um produto mamfo.net Software")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 13)
+        .padding(.bottom, 9)
     }
 
     // MARK: Header
@@ -90,8 +103,8 @@ struct SidebarView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 10)
+        .padding(.top, 2)
+        .padding(.bottom, 9)
     }
 
     private var addButtonRow: some View {
@@ -241,7 +254,7 @@ struct SidebarView: View {
                 .frame(height: 38)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Color.brandStrong)
+                        .fill(LinearGradient.brandButton)
                         .opacity(model.photos.isEmpty ? 0.4 : 1)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

@@ -1,5 +1,7 @@
 # CitizenPrint
 
+**Um produto [mamfo.net](https://mamfo.net) Software** — a identidade visual da app usa a marca mamfo.net (símbolo em gradiente azul → laranja com o «M» branco) no ícone, na barra lateral, nas Definições, no painel «Acerca de» e na Ajuda.
+
 App nativa para macOS que compõe **duas fotografias de 10×15 cm numa única folha de 15×20 cm (6×8″)** para a impressora fotográfica **Citizen Systems CY-02** e envia a folha completa para impressão sem margens — lado a lado (predefinido), empilhadas ou escolhendo automaticamente a melhor disposição para cada par. Também pode imprimir **uma fotografia 15×20 cm inteira por folha** (modo **15×20**).
 
 Com duas fotos por folha obtém **duas fotografias 10×15 cm por cada folha 15×20 cm** (e não uma), poupando até **metade do papel e da fita de sublimação**: com 8 fotos gasta 4 folhas em vez de 8, com 7 fotos gasta 4 folhas em vez de 7.
@@ -28,6 +30,7 @@ Com duas fotos por folha obtém **duas fotografias 10×15 cm por cada folha 15×
 - **Exportar PDF** (`⇧⌘E`): uma página 15×20 cm por folha (600 dpi, JPEG de alta qualidade), pronta a arquivar ou a imprimir manualmente.
 - **Actualizações automáticas** (Sparkle 2.11): a app verifica as releases do GitHub, descarrega e instala novas versões em segundo plano; item *Verificar Actualizações…* no menu da aplicação e controlos na janela **Definições** (`⌘,`).
 - As preferências (disposição, opções) são memorizadas entre sessões.
+- **Marca mamfo.net**: ícone da app, logótipo «mamfo.net SOFTWARE» na barra lateral e nas Definições, rodapé «© 2026 mamfo.net Software» no painel «Acerca de» e ligações para [mamfo.net](https://mamfo.net) na Ajuda e nas Definições.
 
 ---
 
@@ -156,6 +159,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   │   └── AppIcon.icns
 │   └── Sources/
 │       ├── CitizenPrintApp.swift   # @main, menu, AppDelegate, Sparkle, Settings
+│       ├── Brand.swift             # marca mamfo.net: cores, símbolo, logótipo e créditos
 │       ├── Updates.swift           # Verificar Actualizações…, janela de Definições
 │       ├── Models.swift            # Photo, Sheet, SheetLayout, SheetBuilder (emparelhamento e folha inteira 15×20)
 │       ├── PhotoLoader.swift       # carregamento com EXIF, miniaturas, cache de impressão
@@ -171,7 +175,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── fetch_sparkle.sh         # descarrega o Sparkle 2.11.0 (SHA-256 verificado) para vendor/
 │   ├── release.sh               # nova versão: version.env + commit + tag + push
 │   ├── extract_release_notes.py # extrai a secção do CHANGELOG.md para as release notes
-│   └── make_icon.swift          # gerador do ícone (Core Graphics)
+│   └── make_icon.swift          # gerador do ícone com a marca mamfo.net (Core Graphics)
 ├── Tests/
 │   ├── render_tests.swift       # 155 verificações do motor
 │   └── run_tests.sh
@@ -183,7 +187,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 
 - O código evita macros SwiftUI (`@State`, `#Preview`), usando `ObservableObject`/`@StateObject`/`LocalState`, para poder ser compilado apenas com as Command Line Tools (o plugin `SwiftUIMacros` só existe com o Xcode completo).
 - O desenho das folhas é feito em `SheetRenderer`, partilhado entre a pré-visualização, a impressão e a exportação PDF; os testes cobrem as mesmas funções.
-- O ícone é gerado por `Scripts/make_icon.swift` e convertido com `iconutil`/`sips` para `CitizenPrint/Resources/AppIcon.icns`.
+- **Marca:** `Brand.swift` define as cores da marca (`#2E6BFF`, `#0B3FC0`, `#FF6A00`, texto `#0B2E6B`), o `BrandMarkView`/`BrandLockup` (desenhados em SwiftUI a partir do `logo-mark.svg` do site) e o `BrandCredit`; `Scripts/make_icon.swift` desenha o mesmo símbolo em Core Graphics para o ícone (`AppIcon.icns`, gerado com `iconutil`/`sips`). A marca também está no `Info.plist` (`NSHumanReadableCopyright`) e nos botões principais (gradiente azul da marca).
 - O Sparkle é ligado com `-F vendor/Sparkle-2.11.0 -framework Sparkle` e `-Xlinker -rpath -Xlinker @executable_path/../Frameworks`; o framework é copiado com `ditto` para preservar symlinks e assinatura.
 
 ---
