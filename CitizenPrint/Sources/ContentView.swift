@@ -114,16 +114,48 @@ struct ContentView: View {
     }
 }
 
-/// Applies a few window settings that SwiftUI does not expose directly.
+/// Applies window settings that SwiftUI does not expose directly and centers the window on the
+/// primary display (the one with the menu bar) when it is created, so the app never opens on a
+/// secondary display or partially off-screen with the left sidebar cut off.
 struct WindowConfigurator: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            guard let window = view.window else { return }
+    final class CenteringView: NSView {
+        private weak var configuredWindow: NSWindow?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, window !== configuredWindow else { return }
+            configuredWindow = window
             window.title = "CitizenPrint"
             window.tabbingMode = .disallowed
+            // Center now and again after AppKit/SwiftUI finishes applying the default or
+            // restored frame (the second pass makes sure the final position sticks).
+            DispatchQueue.main.async { [weak self] in self?.center() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.center() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in self?.center() }
         }
-        return view
+
+        private func center() {
+            guard let window = configuredWindow else { return }
+            Self.centerOnPrimaryScreen(window)
+        }
+
+        /// Centers the window on the primary display, keeping its size when it fits and shrinking
+        /// it (with a small margin) if the display is smaller than the window.
+        static func centerOnPrimaryScreen(_ window: NSWindow) {
+            guard let screen = NSScreen.screens.first ?? window.screen else { return }
+            let visible = screen.visibleFrame
+            let margin: CGFloat = 12
+            var frame = window.frame
+            frame.size.width = min(frame.width, max(visible.width - margin * 2, 320))
+            frame.size.height = min(frame.height, max(visible.height - margin * 2, 240))
+            frame.origin.x = (visible.midX - frame.width / 2).rounded()
+            frame.origin.y = (visible.midY - frame.height / 2).rounded()
+            window.setFrame(frame, display: true)
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        CenteringView()
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {}

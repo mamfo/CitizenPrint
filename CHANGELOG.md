@@ -1,5 +1,10 @@
 # Novidades do CitizenPrint
 
+## [1.5.0] - 2026-12-16
+
+- A janela da app abre sempre **centrada no ecrã principal** (o do menu bar), mesmo que a última posição guardada estivesse noutro monitor ou parcialmente fora do ecrã — o menu lateral aparece sempre por inteiro.
+- Se a janela guardada for maior do que o ecrã, é redimensionada com uma pequena margem e centrada.
+
 ## [1.4.0] - 2026-12-16
 
 - **Corte automático pela impressora**: nos modos Lado a lado, Empilhadas e Automático, cada fotografia 10×15 cm segue agora como uma **página individual 4×6″/6×4″**, pelo que a Citizen CY-02 imprime e corta cada foto sozinha — duas fotos individuais por cada 15×20 cm de rolo, sem cortes manuais.
