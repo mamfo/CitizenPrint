@@ -60,11 +60,17 @@ final class SheetPrintView: NSView {
 final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing {
     private let sheetCount: Int
     private let orientation: PageOrientation
+    private let isFullSheet: Bool
 
-    init(sheetCount: Int, orientation: PageOrientation) {
+    init(sheetCount: Int, orientation: PageOrientation, isFullSheet: Bool) {
         self.sheetCount = sheetCount
         self.orientation = orientation
+        self.isFullSheet = isFullSheet
         super.init(nibName: nil, bundle: nil)
+    }
+
+    private var perSheetSummary: String {
+        isFullSheet ? "1 foto 15×20 cm por folha" : "2 fotos 10×15 cm por folha"
     }
 
     required init?(coder: NSCoder) {
@@ -74,7 +80,7 @@ final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing
     func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
         [[
             .itemName: "CitizenPrint",
-            .itemDescription: "\(sheetCount) folha\(sheetCount == 1 ? "" : "s") de 15×20 cm · 2 fotos 10×15 cm por folha · sem margens"
+            .itemDescription: "\(sheetCount) folha\(sheetCount == 1 ? "" : "s") de 15×20 cm · \(perSheetSummary) · sem margens"
         ]]
     }
 
@@ -82,7 +88,8 @@ final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing
         title = "CitizenPrint"
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 76))
 
-        let titleLabel = NSTextField(labelWithString: "CitizenPrint · \(sheetCount) folha\(sheetCount == 1 ? "" : "s") 15×20 cm · 2 fotos por folha")
+        let perSheetTitle = isFullSheet ? "1 foto 15×20 por folha" : "2 fotos por folha"
+        let titleLabel = NSTextField(labelWithString: "CitizenPrint · \(sheetCount) folha\(sheetCount == 1 ? "" : "s") 15×20 cm · \(perSheetTitle)")
         titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         titleLabel.frame = NSRect(x: 4, y: 54, width: 412, height: 17)
         titleLabel.autoresizingMask = [.width]
@@ -102,7 +109,9 @@ final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing
         line2.frame = NSRect(x: 4, y: 9, width: 412, height: 16)
         line2.autoresizingMask = [.width]
         line2.lineBreakMode = .byTruncatingTail
-        line2.toolTip = "A pré-visualização do sistema pode mostrar a folha rodada; a impressão sai sempre com as duas fotos completas."
+        line2.toolTip = isFullSheet
+            ? "A pré-visualização do sistema pode mostrar a folha rodada; a impressão sai sempre com a fotografia completa."
+            : "A pré-visualização do sistema pode mostrar a folha rodada; a impressão sai sempre com as duas fotos completas."
 
         container.addSubview(titleLabel)
         container.addSubview(line1)
@@ -211,7 +220,11 @@ enum PrintController {
         operation.showsProgressPanel = true
         operation.jobTitle = "CitizenPrint – \(sheets.count) folha\(sheets.count == 1 ? "" : "s") 15×20 cm"
         operation.printPanel.addAccessoryController(
-            PrintReminderController(sheetCount: sheets.count, orientation: orientation)
+            PrintReminderController(
+                sheetCount: sheets.count,
+                orientation: orientation,
+                isFullSheet: sheets.contains(where: { $0.isFullSheet })
+            )
         )
 
         let success = operation.run()

@@ -183,14 +183,25 @@ struct SidebarView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 5) {
-                Toggle("Preencher as células (recortar)", isOn: $model.cropToFill)
-                    .help("Ligado: a foto preenche toda a célula 10×15 cm, cortando o excesso. Desligado: a foto aparece inteira com margens brancas.")
+                Toggle(model.isFullSheetMode ? "Preencher a folha (recortar)" : "Preencher as células (recortar)", isOn: $model.cropToFill)
+                    .help(model.isFullSheetMode
+                          ? "Ligado: a foto preenche toda a folha 15×20 cm, cortando o excesso (o papel tem proporção 3:4 e as fotos 10×15 cm têm 2:3). Desligado: a foto aparece inteira com margens brancas."
+                          : "Ligado: a foto preenche toda a célula 10×15 cm, cortando o excesso. Desligado: a foto aparece inteira com margens brancas.")
                 Toggle("Duplicar a última foto se o número for ímpar", isOn: $model.duplicateLast)
-                    .help("Ligado: a última folha leva duas cópias da última foto. Desligado: a segunda metade da folha fica em branco.")
+                    .disabled(model.isFullSheetMode)
+                    .help(model.isFullSheetMode
+                          ? "Disponível apenas nos modos de duas fotos por folha."
+                          : "Ligado: a última folha leva duas cópias da última foto. Desligado: a segunda metade da folha fica em branco.")
                 Toggle("Imprimir marcas de corte", isOn: $model.printCutMarks)
-                    .help("Imprime pequenas marcas nos bordos da folha para ajudar a cortar ao meio em duas fotos de 10×15 cm.")
+                    .disabled(model.isFullSheetMode)
+                    .help(model.isFullSheetMode
+                          ? "A foto 15×20 cm ocupa a folha inteira e não se corta."
+                          : "Imprime pequenas marcas nos bordos da folha para ajudar a cortar ao meio em duas fotos de 10×15 cm.")
                 Toggle("Mostrar guia de corte na pré-visualização", isOn: $model.showCutGuides)
-                    .help("A linha tracejada aparece apenas no ecrã; nunca é impressa.")
+                    .disabled(model.isFullSheetMode)
+                    .help(model.isFullSheetMode
+                          ? "A foto 15×20 cm ocupa a folha inteira e não tem linha de corte."
+                          : "A linha tracejada aparece apenas no ecrã; nunca é impressa.")
             }
             .toggleStyle(.checkbox)
             .controlSize(.small)
@@ -263,7 +274,7 @@ struct SidebarView: View {
 
                 Spacer()
 
-                Text("1 folha = 2 fotos")
+                Text(model.isFullSheetMode ? "1 folha = 1 foto" : "1 folha = 2 fotos")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.tertiary)
             }
@@ -279,10 +290,11 @@ struct SidebarView: View {
     }
 
     private var savingsSummary: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: "leaf.fill")
+        let tint: Color = model.isFullSheetMode ? .brand : Color(red: 0.16, green: 0.62, blue: 0.34)
+        return HStack(alignment: .top, spacing: 9) {
+            Image(systemName: model.isFullSheetMode ? "photo.fill" : "leaf.fill")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color(red: 0.16, green: 0.62, blue: 0.34))
+                .foregroundStyle(tint)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -298,7 +310,7 @@ struct SidebarView: View {
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color(red: 0.16, green: 0.62, blue: 0.34).opacity(colorScheme == .dark ? 0.16 : 0.10))
+                .fill(tint.opacity(colorScheme == .dark ? 0.16 : 0.10))
         )
     }
 
@@ -311,6 +323,9 @@ struct SidebarView: View {
     }
 
     private var summaryDetail: String {
+        if model.isFullSheetMode {
+            return "Cada fotografia é impressa em 15×20 cm, uma por folha e sem necessidade de corte."
+        }
         let saved = model.sheetsSaved
         var parts: [String] = []
         if saved > 0 {

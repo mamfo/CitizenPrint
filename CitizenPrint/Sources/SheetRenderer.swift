@@ -171,6 +171,7 @@ enum SheetRenderer {
         // Cells in Core Graphics coordinates (y up).
         // Side by side: two portrait cells split by a vertical line (8×6″ upright sheet).
         // Stacked: two landscape cells split by a horizontal line (6×8″ upright sheet).
+        // Full sheet: a single cell covering the whole 15×20 cm sheet (6×8″ or 8×6″).
         let rects: [CGRect]
         switch sheet.layout {
         case .sideBySide:
@@ -185,6 +186,8 @@ enum SheetRenderer {
                 CGRect(x: 0, y: height, width: pixelSize.width, height: height),     // top
                 CGRect(x: 0, y: 0, width: pixelSize.width, height: height)           // bottom
             ]
+        case .fullPortrait, .fullLandscape:
+            rects = [canvas]
         }
 
         for (position, photo) in sheet.cells.enumerated() {
@@ -196,7 +199,8 @@ enum SheetRenderer {
         }
 
         // Optional cut marks that are actually printed (short ticks at the sheet edges).
-        if cutMarks {
+        // A full-sheet 15×20 cm photo is not cut, so it never gets marks.
+        if cutMarks && sheet.layout.isTwoUp {
             let tickLength = PaperMetrics.cutMarkLengthMM / PaperMetrics.mmPerInch * dpi
             let lineWidth = max(2, dpi * 0.010)
             let haloWidth = lineWidth + max(2, dpi * 0.008)
@@ -216,7 +220,7 @@ enum SheetRenderer {
         }
 
         // On-screen only: dashed guide showing where the sheet will be cut.
-        if guideLine {
+        if guideLine && sheet.layout.isTwoUp {
             let lineWidth = max(2, dpi * 0.010)
             let haloWidth = lineWidth + max(2, dpi * 0.008)
             let dash: [CGFloat] = [dpi * 0.13, dpi * 0.09]

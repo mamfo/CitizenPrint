@@ -1,5 +1,13 @@
 # Novidades do CitizenPrint
 
+## [1.2.0] - 2026-12-16
+
+- Nova disposição **15×20**: uma fotografia por folha, impressa em 15×20 cm inteira — na vertical (15×20 cm) para fotos verticais e na horizontal (20×15 cm) para fotos horizontais, sem linha de corte.
+- A pré-visualização, a impressão e a exportação PDF tratam cada folha 15×20 como uma página 6×8″ ou 8×6″, incluindo trabalhos que misturam fotos verticais e horizontais.
+- Seletor de disposição com quatro opções (Lado a lado, Empilhadas, 15×20 e Automático); no modo 15×20, as opções de duplicação e de marcas/guia de corte ficam desactivadas.
+- Resumo lateral e ajuda actualizados para explicar a proporção 3:4 do papel 15×20 cm (com «Preencher» a foto é recortada ~11 % no lado maior; com «Caber inteira» ficam margens brancas).
+- 155 testes automáticos (45 novos para a folha inteira 15×20: disposição, orientação, recorte, margens, páginas físicas e PDF).
+
 ## [1.1.1] - 2026-12-16
 
 - Janela **Definições**: os interruptores de actualizações automáticas sincronizam-se agora com o estado real do Sparkle e mostram a data da última verificação de actualizações.

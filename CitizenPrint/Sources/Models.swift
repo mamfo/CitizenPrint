@@ -3,27 +3,39 @@ import CoreGraphics
 
 // MARK: - Sheet geometry
 
-/// How the two 10×15 cm photos are arranged on one 15×20 cm (6×8″) sheet.
+/// How the photos are arranged on one 15×20 cm (6×8″) sheet: two 10×15 cm photos sharing
+/// the sheet, or a single photo filling the whole sheet as a 15×20 cm print.
 enum SheetLayout: String, Codable {
     /// Two portrait 10×15 cm photos side by side → the 6×8″ sheet is used in landscape (8×6″).
     case sideBySide
     /// Two landscape 15×10 cm photos stacked → the 6×8″ sheet is used in portrait (6×8″).
     case stacked
+    /// One photo filling the whole sheet, printed as 15×20 cm (portrait 6×8″).
+    case fullPortrait
+    /// One photo filling the whole sheet, printed as 20×15 cm (landscape 8×6″).
+    case fullLandscape
 
     /// Size of the sheet the way the user looks at it, in inches.
     var uprightSizeInches: CGSize {
         switch self {
-        case .sideBySide: return CGSize(width: 8, height: 6)
-        case .stacked: return CGSize(width: 6, height: 8)
+        case .sideBySide, .fullLandscape: return CGSize(width: 8, height: 6)
+        case .stacked, .fullPortrait: return CGSize(width: 6, height: 8)
         }
     }
 
-    /// Size of each photo cell, in inches.
+    /// Size of each photo cell, in inches. For a full-sheet layout the cell is the whole sheet.
     var cellSizeInches: CGSize {
         switch self {
         case .sideBySide: return CGSize(width: 4, height: 6)
         case .stacked: return CGSize(width: 6, height: 4)
+        case .fullPortrait: return CGSize(width: 6, height: 8)
+        case .fullLandscape: return CGSize(width: 8, height: 6)
         }
+    }
+
+    /// True for the two-up layouts (two photos sharing the sheet and a cut line in the middle).
+    var isTwoUp: Bool {
+        self == .sideBySide || self == .stacked
     }
 
     /// Width / height ratio of a photo cell.
@@ -39,6 +51,8 @@ enum SheetLayout: String, Codable {
         switch self {
         case .sideBySide: return "15×20 cm na horizontal · 2 fotos 10×15 cm"
         case .stacked: return "15×20 cm na vertical · 2 fotos 15×10 cm"
+        case .fullPortrait: return "15×20 cm na vertical · 1 foto 15×20 cm"
+        case .fullLandscape: return "15×20 cm na horizontal · 1 foto 20×15 cm"
         }
     }
 }
@@ -54,6 +68,7 @@ enum PageOrientation {
 enum LayoutMode: String, CaseIterable, Identifiable {
     case sideBySide
     case stacked
+    case fullSheet
     case automatic
 
     var id: String { rawValue }
@@ -62,6 +77,7 @@ enum LayoutMode: String, CaseIterable, Identifiable {
         switch self {
         case .sideBySide: return "Lado a lado"
         case .stacked: return "Empilhadas"
+        case .fullSheet: return "15×20"
         case .automatic: return "Automático"
         }
     }
@@ -70,6 +86,7 @@ enum LayoutMode: String, CaseIterable, Identifiable {
         switch self {
         case .sideBySide: return "rectangle.split.2x1"
         case .stacked: return "rectangle.split.1x2"
+        case .fullSheet: return "photo"
         case .automatic: return "wand.and.stars"
         }
     }
@@ -80,6 +97,8 @@ enum LayoutMode: String, CaseIterable, Identifiable {
             return "Cada folha leva duas fotos verticais (10×15 cm) lado a lado. Ideal para fotografias na vertical."
         case .stacked:
             return "Cada folha leva duas fotos horizontais (15×10 cm) empilhadas. Ideal para fotografias na horizontal."
+        case .fullSheet:
+            return "Uma fotografia por folha, impressa em 15×20 cm inteira (na vertical ou na horizontal, conforme a fotografia)."
         case .automatic:
             return "Escolhe folha a folha: lado a lado para fotos verticais, empilhadas para fotos horizontais."
         }
@@ -127,13 +146,14 @@ struct Photo: Identifiable {
 
 // MARK: - Sheet
 
-/// One physical 15×20 cm sheet holding up to two 10×15 cm photos.
+/// One physical 15×20 cm sheet holding two 10×15 cm photos, or one full 15×20 cm photo.
 struct Sheet: Identifiable {
     /// 1-based sheet number.
     let index: Int
     let layout: SheetLayout
-    /// Always two entries: [left, right] for side-by-side, [top, bottom] for stacked.
+    /// Two-up layouts: two entries, [left, right] for side-by-side or [top, bottom] for stacked;
     /// `nil` means the second half is intentionally left blank.
+    /// Full-sheet layouts: a single entry with the photo printed at 15×20 cm.
     let cells: [Photo?]
     /// True when the second cell repeats the first photo because the input count was odd.
     let isDuplicate: Bool
@@ -147,15 +167,28 @@ struct Sheet: Identifiable {
 
     var photos: [Photo] { cells.compactMap { $0 } }
 
-    var hasBlankCell: Bool { cells.contains(where: { $0 == nil }) }
+    /// Only two-up sheets can have a deliberately blank half.
+    var hasBlankCell: Bool { cells.count == 2 && cells.contains(where: { $0 == nil }) }
+
+    /// True when this sheet carries a single photo printed at full 15×20 cm size.
+    var isFullSheet: Bool { !layout.isTwoUp }
 }
 
 // MARK: - Sheet builder
 
 enum SheetBuilder {
-    /// Pairs photos in order and lays them out two per 15×20 cm sheet.
+    /// Builds the sheets for the chosen mode.
+    /// Two-up modes pair photos in order and lay them out two per 15×20 cm sheet;
+    /// `.fullSheet` gives every photo its own full 15×20 cm sheet.
     static func sheets(photos: [Photo], mode: LayoutMode, duplicateLast: Bool) -> [Sheet] {
         guard !photos.isEmpty else { return [] }
+
+        if mode == .fullSheet {
+            return photos.enumerated().map { offset, photo in
+                let layout = fullSheetLayout(for: photo)
+                return Sheet(index: offset + 1, layout: layout, cells: [photo], isDuplicate: false)
+            }
+        }
 
         var result: [Sheet] = []
         var i = 0
@@ -184,6 +217,11 @@ enum SheetBuilder {
             return .sideBySide
         case .stacked:
             return .stacked
+        case .fullSheet:
+            if let photo = cells.compactMap({ $0 }).first {
+                return fullSheetLayout(for: photo)
+            }
+            return .fullPortrait
         case .automatic:
             var sideScore: CGFloat = 0
             var stackedScore: CGFloat = 0
@@ -195,6 +233,12 @@ enum SheetBuilder {
             // Ties (e.g. one portrait + one landscape photo) go to side by side.
             return sideScore >= stackedScore - 0.0001 ? .sideBySide : .stacked
         }
+    }
+
+    /// Orientation of a full 15×20 cm print: landscape photos fill the sheet horizontally
+    /// (20×15 cm), everything else vertically (15×20 cm).
+    static func fullSheetLayout(for photo: Photo) -> SheetLayout {
+        photo.effectiveAspect > 1.0 ? .fullLandscape : .fullPortrait
     }
 
     /// Fraction of the photo that is usable for a given cell shape (1 = perfect match).

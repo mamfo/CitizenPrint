@@ -62,7 +62,7 @@ struct MainPreviewView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            if model.showCutGuides {
+            if model.showCutGuides && !model.isFullSheetMode {
                 HStack(spacing: 6) {
                     Image(systemName: "scissors")
                         .font(.system(size: 10.5, weight: .semibold))
@@ -99,7 +99,8 @@ struct MainPreviewView: View {
         let sheets = model.sheets.count
         let photoText = photos == 1 ? "1 fotografia" : "\(photos) fotografias"
         let sheetText = sheets == 1 ? "1 folha de 15×20 cm" : "\(sheets) folhas de 15×20 cm"
-        return "\(photoText) · \(sheetText) · 2 fotos por folha, sem margens"
+        let perSheet = model.isFullSheetMode ? "1 foto 15×20 cm por folha" : "2 fotos por folha"
+        return "\(photoText) · \(sheetText) · \(perSheet), sem margens"
     }
 
     private var importingOverlay: some View {
@@ -254,7 +255,7 @@ struct EmptyStateView: View {
 
             Text("Arraste fotografias para aqui")
                 .font(.system(size: 23, weight: .bold))
-            Text("Duas fotos 10×15 cm em cada folha 15×20 cm: obtém o dobro das fotografias com o mesmo papel e a mesma fita.")
+            Text("Duas fotos 10×15 cm em cada folha 15×20 cm — ou uma fotografia 15×20 cm inteira, quando preferir.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -277,8 +278,8 @@ struct EmptyStateView: View {
 
             HStack(alignment: .top, spacing: 18) {
                 step(number: 1, title: "Adicione as fotos", detail: "JPEG, PNG, HEIC, TIFF…")
-                step(number: 2, title: "Confirme a disposição", detail: "lado a lado ou empilhadas")
-                step(number: 3, title: "Imprima em 15×20 cm", detail: "2 fotos por folha, sem margens")
+                step(number: 2, title: "Confirme a disposição", detail: "lado a lado, empilhadas ou 15×20")
+                step(number: 3, title: "Imprima em 15×20 cm", detail: "2 fotos por folha ou 1 foto 15×20")
             }
             .padding(.top, 14)
         }
@@ -355,7 +356,7 @@ struct HelpPopover: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Como imprimir na Citizen CY-02")
                 .font(.system(size: 15, weight: .bold))
-            Text("Cada folha 15×20 cm (6×8″) leva duas fotos 10×15 cm. A app compõe a folha completa e envia-a como uma única página sem margens.")
+            Text("Cada folha 15×20 cm (6×8″) leva duas fotos 10×15 cm (Lado a lado, Empilhadas e Automático) ou uma fotografia 15×20 cm inteira (modo 15×20). A app compõe a folha completa e envia-a como uma única página sem margens.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -363,7 +364,8 @@ struct HelpPopover: View {
             VStack(alignment: .leading, spacing: 9) {
                 helpRow("printer.fill", "Escolha a impressora Citizen CY-02 e confirme o papel 6×8″ / 15×20 cm (2PC).")
                 helpRow("rectangle.dashed", "Mantenha a escala a 100 %, sem margens e sem «ajustar ao papel».")
-                helpRow("scissors", "Corte a folha ao meio pela guia para obter duas fotografias de 10×15 cm.")
+                helpRow("scissors", "Corte a folha ao meio pela guia para obter duas fotografias de 10×15 cm. No modo 15×20 a fotografia ocupa a folha inteira e não se corta.")
+                helpRow("crop", "No modo 15×20 com «Preencher», a foto é ajustada à proporção 3:4 do papel (recorta cerca de 11 % do lado maior); com «Caber inteira» ficam margens brancas.")
                 helpRow("slider.horizontal.3", "Qualidade (High Speed / High Quality), acabamento (Glossy / Matte) e cor definem-se nas opções do driver, dentro do diálogo de impressão.")
                 helpRow("leaf.fill", "Com duas fotos por folha poupa metade do papel e da fita de sublimação.")
             }

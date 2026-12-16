@@ -1,8 +1,8 @@
 # CitizenPrint
 
-App nativa para macOS que compõe **duas fotografias de 10×15 cm numa única folha de 15×20 cm (6×8″)** para a impressora fotográfica **Citizen Systems CY-02** e envia a folha completa para impressão sem margens — lado a lado (predefinido), empilhadas ou escolhendo automaticamente a melhor disposição para cada par.
+App nativa para macOS que compõe **duas fotografias de 10×15 cm numa única folha de 15×20 cm (6×8″)** para a impressora fotográfica **Citizen Systems CY-02** e envia a folha completa para impressão sem margens — lado a lado (predefinido), empilhadas ou escolhendo automaticamente a melhor disposição para cada par. Também pode imprimir **uma fotografia 15×20 cm inteira por folha** (modo **15×20**).
 
-Assim obtém **duas fotografias 10×15 cm por cada folha 15×20 cm** (e não uma), poupando até **metade do papel e da fita de sublimação**: com 8 fotos gasta 4 folhas em vez de 8, com 7 fotos gasta 4 folhas em vez de 7.
+Com duas fotos por folha obtém **duas fotografias 10×15 cm por cada folha 15×20 cm** (e não uma), poupando até **metade do papel e da fita de sublimação**: com 8 fotos gasta 4 folhas em vez de 8, com 7 fotos gasta 4 folhas em vez de 7.
 
 - Repositório: <https://github.com/mamfo/CitizenPrint>
 - Releases e versões: <https://github.com/mamfo/CitizenPrint/releases>
@@ -17,9 +17,10 @@ Assim obtém **duas fotografias 10×15 cm por cada folha 15×20 cm** (e não uma
 - **Disposição por folha:**
   - **Lado a lado** (predefinido) — duas fotos verticais 10×15 cm na horizontal, com corte vertical ao meio;
   - **Empilhadas** — duas fotos horizontais 15×10 cm na vertical, com corte horizontal ao meio;
+  - **15×20** — uma fotografia por folha, impressa em **15×20 cm inteira**: na vertical (15×20 cm) para fotos verticais, na horizontal (20×15 cm) para fotos horizontais; sem linha de corte;
   - **Automático** — escolhe folha a folha: lado a lado para fotos verticais, empilhadas para fotos horizontais (em pares mistos, lado a lado).
-- **Ajuste:** *Preencher as células* (recorte central, sangria total) ou *Caber inteira* (foto completa com margens brancas).
-- **Número ímpar de fotos:** duplicar a última foto para completar a folha, ou deixar a segunda metade em branco.
+- **Ajuste:** *Preencher as células / a folha* (recorte central, sangria total) ou *Caber inteira* (foto completa com margens brancas).
+- **Número ímpar de fotos** (modos de duas fotos): duplicar a última foto para completar a folha, ou deixar a segunda metade em branco.
 - **Guia de corte tracejada** apenas no ecrã (nunca é impressa) e **marcas de corte impressas** opcionais (pequenos traços de 3 mm nos bordos da linha de corte).
 - **Pré-visualização fiel** de cada folha 15×20 cm e resumo da poupança (fotos → folhas).
 - **Rodar** fotos 90°, **reordenar** (arrastar na lista ou menu de contexto *Mover para cima/baixo*), **remover** e **limpar**.
@@ -70,7 +71,7 @@ Testes automáticos do motor de composição (sem interface gráfica):
 ./Tests/run_tests.sh
 ```
 
-Correm 110 verificações (emparelhamento, disposição automática, rotação, EXIF, modos de ajuste, marcas de corte, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos) e gravam imagens de verificação em `build/test-output/`.
+Correm 155 verificações (emparelhamento, disposição automática, folha inteira 15×20, rotação, EXIF, modos de ajuste, marcas de corte, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos) e gravam imagens de verificação em `build/test-output/`.
 
 ---
 
@@ -78,15 +79,15 @@ Correm 110 verificações (emparelhamento, disposição automática, rotação, 
 
 1. Ligue a Citizen CY-02, carregue o rolo **15×20 cm** e confirme que o driver está instalado em *Definições do Sistema → Impressoras e Scanners*.
 2. Abra o **CitizenPrint** e adicione as fotografias (arraste-as para a janela, use *Adicionar fotografias…* ou `⌘O`).
-3. Escolha a disposição em **Disposição** e confirme na pré-visualização que cada folha tem as duas fotos que quer. Use *Rodar 90°* e *Mover para cima/baixo* para ajustar.
-4. Opcionalmente ative **Imprimir marcas de corte** (traz pequenos traços nos bordos para ajudar no corte).
+3. Escolha a disposição em **Disposição** (Lado a lado, Empilhadas, 15×20 ou Automático) e confirme na pré-visualização que cada folha tem as fotos que quer. Use *Rodar 90°* e *Mover para cima/baixo* para ajustar.
+4. Opcionalmente ative **Imprimir marcas de corte** (traz pequenos traços nos bordos para ajudar no corte; disponível apenas nos modos de duas fotos por folha).
 5. Clique **Imprimir N folhas** (`⌘P`).
 6. No diálogo de impressão do macOS confirme:
    - **Impressora:** Citizen CY-02;
    - **Tamanho do papel:** 15×20 cm / 6×8″ (2PC);
    - **Sem margens** e **escala 100 %** (não active “ajustar ao papel”);
    - Qualidade (*High Speed* / *High Quality*), acabamento (*Glossy* / *Matte*) e correção de cor definem-se nas opções do driver, dentro do próprio diálogo.
-7. Clique **Imprimir**. Cada folha 15×20 cm sai com as duas fotos 10×15 cm; corte ao meio pela linha central (guia tracejada no ecrã / marcas nos bordos) para obter duas fotografias.
+7. Clique **Imprimir**. Nos modos de duas fotos, cada folha 15×20 cm sai com as duas fotos 10×15 cm; corte ao meio pela linha central (guia tracejada no ecrã / marcas nos bordos) para obter duas fotografias. No modo **15×20**, cada folha sai com uma única fotografia 15×20 cm (ou 20×15 cm), sem corte.
 
 > **Dica:** a app já entrega o papel 6×8″ e a orientação correta ao sistema. Na primeira impressão com a CY-02, verifique no painel que o tamanho de papel é 15×20 cm (6×8″). Se o driver não o tiver selecionado automaticamente, escolha-o nesse diálogo — a escolha fica guardada para as próximas vezes. Se o seu driver tiver uma opção específica de impressão sem margens/borderless, ative-a.
 
@@ -129,7 +130,8 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - Papel físico: **6×8″ = 152,4 × 203,2 mm** (rolo de 15×20 cm). Duas fotos **4×6″ (101,6 × 152,4 mm)** preenchem-no exatamente.
 - **Lado a lado** → página 8×6″ (horizontal) com duas células verticais 4×6″ = duas fotos 10×15 cm. A folha é impressa na horizontal e cortada na vertical.
 - **Empilhadas** → página 6×8″ (vertical) com duas células horizontais 6×4″ = duas fotos 15×10 cm. A folha é cortada na horizontal.
-- **Automático** escolhe por folha a disposição que aproveita melhor a forma de cada par (uma foto vertical num par misto dá empate e fica lado a lado). Se um trabalho misturar folhas dos dois tipos, as folhas minoritárias são rodadas 90° dentro da página para o trabalho sair numa única operação; a pré-visualização do sistema pode mostrá-las rodadas, mas a folha física sai correta (basta rodá-la na mão para ver as fotos na vertical).
+- **15×20** → uma única célula do tamanho da folha: página 6×8″ (vertical) para fotos verticais → 15×20 cm, ou página 8×6″ (horizontal) para fotos horizontais → 20×15 cm. O papel 15×20 cm tem proporção 3:4, enquanto as fotos 10×15 cm têm 2:3: com **Preencher**, a foto é recortada ao centro (~11 % do lado maior) para encher a folha; com **Caber inteira**, aparece completa com margens brancas. Não há linha de corte nem marcas.
+- **Automático** (só nos modos de duas fotos) escolhe por folha a disposição que aproveita melhor a forma de cada par (uma foto vertical num par misto dá empate e fica lado a lado). Se um trabalho misturar folhas dos dois tipos, as folhas minoritárias são rodadas 90° dentro da página para o trabalho sair numa única operação; a pré-visualização do sistema pode mostrá-las rodadas, mas a folha física sai correta (basta rodá-la na mão para ver as fotos na vertical).
 - **Resolução:** cada folha é composta a **600 dpi** (4800×3600 px ou 3600×4800 px, sRGB), usando as fotos originais até 4800 px no lado maior. O driver da CY-02 encarrega-se da conversão para o modo *High Quality* (300×600 dpi) ou *High Speed* (300×300 dpi).
 - **Integração com o sistema:** `NSPrintOperation` / `NSPrintInfo` com `paperSize = 432×576 pt` (6×8″), margens 0, paginação *fit*, sem centragem e `scalingFactor = 1.0`. Cada folha é uma página; a vista de impressão desenha a página a 600 dpi e o sistema entrega-a ao driver.
 - **PDF:** cada página tem o tamanho e a orientação da folha respetiva (576×432 pt ou 432×576 pt), sem margens; as imagens são embutidas em JPEG (qualidade 0,95) para manter o ficheiro leve (cerca de 2–4 MB por folha com fotos reais).
@@ -155,9 +157,9 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   └── Sources/
 │       ├── CitizenPrintApp.swift   # @main, menu, AppDelegate, Sparkle, Settings
 │       ├── Updates.swift           # Verificar Actualizações…, janela de Definições
-│       ├── Models.swift            # Photo, Sheet, SheetLayout, SheetBuilder (emparelhamento)
+│       ├── Models.swift            # Photo, Sheet, SheetLayout, SheetBuilder (emparelhamento e folha inteira 15×20)
 │       ├── PhotoLoader.swift       # carregamento com EXIF, miniaturas, cache de impressão
-│       ├── SheetRenderer.swift     # composição Core Graphics (células, rotação, corte, 600 dpi)
+│       ├── SheetRenderer.swift     # composição Core Graphics (células, folha inteira 15×20, rotação, corte, 600 dpi)
 │       ├── PDFExporter.swift       # exportação PDF multipágina
 │       ├── PrintController.swift   # NSPrintInfo 6×8″, SheetPrintView, painel de lembrete
 │       ├── AppModel.swift          # estado, importação, preferências, impressão, exportação
@@ -171,7 +173,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── extract_release_notes.py # extrai a secção do CHANGELOG.md para as release notes
 │   └── make_icon.swift          # gerador do ícone (Core Graphics)
 ├── Tests/
-│   ├── render_tests.swift       # 110 verificações do motor
+│   ├── render_tests.swift       # 155 verificações do motor
 │   └── run_tests.sh
 ├── vendor/                      # (gerado, ignorado pelo git) Sparkle.framework + ferramentas
 └── dist/                        # (gerado, ignorado pelo git) CitizenPrint.app e zip
@@ -190,7 +192,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 
 - **Hardware:** o desenvolvimento e os testes foram feitos sem uma Citizen CY-02 ligada. Foram validados o motor de composição, a exportação PDF, o diálogo de impressão nativo (com uma impressora Epson como predefinição do sistema, usando exatamente as mesmas APIs) e a app completa. Se o driver da CY-02 usar nomes ou dimensões de papel ligeiramente diferentes, confirme/escolha **6×8″ / 15×20 cm (2PC)** no diálogo de impressão na primeira utilização; a app memoriza a impressora e as definições do driver.
 - **“Caber inteira”** deixa margens brancas dentro da célula (não há desperdício de papel, mas a foto impressa terá margens).
-- **Formato das células:** no modo forçado *Lado a lado*, fotos horizontais são recortadas para células verticais 10×15 cm; no modo *Empilhadas*, fotos verticais são recortadas para células horizontais 15×10 cm. O modo *Automático* evita isso escolhendo a disposição adequada a cada par. A pré-visualização mostra sempre o resultado antes de imprimir.
+- **Formato das células:** no modo forçado *Lado a lado*, fotos horizontais são recortadas para células verticais 10×15 cm; no modo *Empilhadas*, fotos verticais são recortadas para células horizontais 15×10 cm. O modo *Automático* evita isso escolhendo a disposição adequada a cada par. No modo **15×20**, a folha tem proporção 3:4 (diferente dos 2:3 das fotos 10×15 cm), pelo que *Preencher* recorta ~11 % do lado maior da foto e *Caber inteira* deixa margens brancas. A pré-visualização mostra sempre o resultado antes de imprimir.
 - O mesmo ficheiro não é adicionado duas vezes à lista (fotografias repetidas são ignoradas com aviso).
 - Fechar a janela termina a app; a lista de fotos não é guardada entre sessões (as preferências, a configuração de impressão e as definições de actualização são).
 - A assinatura da app é *ad-hoc* (sem conta Apple Developer). O Sparkle aceita actualizações autenticadas por EdDSA; se a app for instalada noutro Mac, poderá ser necessário abrir com *botão direito → Abrir* na primeira vez.

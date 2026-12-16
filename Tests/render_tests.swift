@@ -183,6 +183,24 @@ enum RenderTests {
         let autoSingle = SheetBuilder.sheets(photos: [pBlue], mode: .automatic, duplicateLast: true)
         check(autoSingle.count == 1 && autoSingle[0].layout == .stacked && autoSingle[0].isDuplicate, "automático: uma horizontal → empilhada e duplicada")
 
+        // Modo 15×20: uma fotografia por folha, na vertical ou na horizontal conforme a fotografia.
+        let fullMixed = SheetBuilder.sheets(photos: [pRed, pBlue, pExif], mode: .fullSheet, duplicateLast: true)
+        check(fullMixed.count == 3, "modo 15×20: 3 fotos → 3 folhas (obtido \(fullMixed.count))")
+        check(fullMixed.map { $0.layout } == [.fullPortrait, .fullLandscape, .fullPortrait], "modo 15×20: orientação por foto (obtido \(fullMixed.map { $0.layout }))")
+        check(fullMixed.allSatisfy { $0.cells.count == 1 && $0.isFullSheet && !$0.isDuplicate && !$0.hasBlankCell }, "modo 15×20: uma célula por folha, sem duplicação nem metade em branco")
+        check(fullMixed[1].cells[0]?.id == pBlue.id, "modo 15×20: a folha 2 leva a foto horizontal")
+        check(fullMixed.map { $0.index } == [1, 2, 3], "modo 15×20: numeração das folhas")
+        check(fullMixed[0].layout.uprightSizeInches == CGSize(width: 6, height: 8), "folha inteira vertical: 6×8″")
+        check(fullMixed[1].layout.uprightSizeInches == CGSize(width: 8, height: 6), "folha inteira horizontal: 8×6″")
+        let fullSingle = SheetBuilder.sheets(photos: [pBlue], mode: .fullSheet, duplicateLast: true)
+        check(fullSingle.count == 1 && fullSingle[0].layout == .fullLandscape, "modo 15×20: uma foto horizontal ocupa a folha na horizontal")
+        let fullSinglePortrait = SheetBuilder.sheets(photos: [pRed], mode: .fullSheet, duplicateLast: false)
+        check(fullSinglePortrait.count == 1 && fullSinglePortrait[0].layout == .fullPortrait && !fullSinglePortrait[0].isDuplicate, "modo 15×20: uma foto vertical ocupa a folha na vertical, sem duplicar")
+        let fullRotated = SheetBuilder.sheets(photos: [pBlue.rotated(by: 90)], mode: .fullSheet, duplicateLast: true)
+        check(fullRotated.count == 1 && fullRotated[0].layout == .fullPortrait, "modo 15×20: foto horizontal rodada 90° → folha vertical")
+        let fullStackedForced = SheetBuilder.sheets(photos: [pRed, pBlue], mode: .sideBySide, duplicateLast: true)
+        check(fullStackedForced.allSatisfy { $0.layout.isTwoUp }, "modos de duas fotos continuam a produzir folhas de duas fotos")
+
         // 3. Upright sheet rendering ---------------------------------------------------
         section("3. Composição das folhas (lado a lado e empilhadas)")
         let provider: (Photo) -> CGImage? = { $0.preview }
@@ -311,34 +329,108 @@ enum RenderTests {
         let page600p = SheetRenderer.renderPage(sheet: sheetStack, pageOrientation: .portrait, dpi: PaperMetrics.printDPI, cropToFill: true, cutMarks: true, imageFor: provider)!
         check(page600p.width == 3600 && page600p.height == 4800, "página vertical a 600 dpi = 3600×4800 px (obtido \(page600p.width)×\(page600p.height))")
 
+        // 6b. Full 15×20 cm sheets ---------------------------------------------------------
+        section("6b. Folha inteira 15×20 cm (uma fotografia por folha)")
+        let fullPortraitSheet = fullMixed[0]   // red portrait photo, full portrait sheet
+        let fullLandscapeSheet = fullMixed[1]  // blue landscape photo, full landscape sheet
+
+        // Portrait 2:3 photo filling a 6×8″ (3:4) sheet: centred crop.
+        let fullP = SheetRenderer.render(sheet: fullPortraitSheet, dpi: 100, cropToFill: true, cutMarks: true, guideLine: true, imageFor: provider)!
+        savePNG(fullP, "folha_inteira_15x20_retrato.png")
+        check(fullP.width == 600 && fullP.height == 800, "folha inteira vertical 600×800 px a 100 dpi (obtido \(fullP.width)×\(fullP.height))")
+        check(isRed(pixel(fullP, 300, 400)), "centro da folha inteira é vermelho, obtido \(describe(pixel(fullP, 300, 400)))")
+        check(isWhite(pixel(fullP, 300, 20)), "banda branca no topo da folha inteira (recorte central), obtido \(describe(pixel(fullP, 300, 20)))")
+        check(isRed(pixel(fullP, 300, 790)), "base da folha inteira é vermelha, obtido \(describe(pixel(fullP, 300, 790)))")
+        check(isYellow(pixel(fullP, 54, 140)), "marcador amarelo visível na folha inteira, obtido \(describe(pixel(fullP, 54, 140)))")
+        // No cut line, cut marks or guide may be drawn on a full-sheet photo.
+        var fullHasGuide = false
+        for y in stride(from: 80, to: 720, by: 5) where !isRed(pixel(fullP, 300, y)) && !isYellow(pixel(fullP, 300, y)) { fullHasGuide = true; break }
+        check(!fullHasGuide, "folha inteira não tem guia nem marcas de corte no centro")
+        let fullNoMarks = SheetRenderer.render(sheet: fullPortraitSheet, dpi: 100, cropToFill: true, cutMarks: false, guideLine: false, imageFor: provider)!
+        check(pixel(fullP, 300, 140) == pixel(fullNoMarks, 300, 140) || isRed(pixel(fullP, 300, 140)), "marcas de corte ignoradas na folha inteira")
+        check(pixel(fullP, 4, 400) == pixel(fullNoMarks, 4, 400) || isRed(pixel(fullP, 4, 400)), "bordos da folha inteira sem marcas de corte")
+
+        // "Caber inteira" (no crop): 2:3 photo fitted in the 3:4 sheet with white side margins.
+        let fullPNoCrop = SheetRenderer.render(sheet: fullPortraitSheet, dpi: 100, cropToFill: false, cutMarks: false, guideLine: false, imageFor: provider)!
+        savePNG(fullPNoCrop, "folha_inteira_15x20_retrato_caber.png")
+        check(fullPNoCrop.width == 600 && fullPNoCrop.height == 800, "folha inteira vertical em modo caber: 600×800 px")
+        check(isWhite(pixel(fullPNoCrop, 10, 400)) && isWhite(pixel(fullPNoCrop, 590, 400)), "modo caber: margens brancas laterais na folha inteira vertical")
+        check(isRed(pixel(fullPNoCrop, 300, 400)), "modo caber: centro vermelho, obtido \(describe(pixel(fullPNoCrop, 300, 400)))")
+        check(isWhite(pixel(fullPNoCrop, 300, 30)), "modo caber: banda branca no topo, obtido \(describe(pixel(fullPNoCrop, 300, 30)))")
+
+        // Landscape 3:2 photo filling an 8×6″ (4:3) sheet: centred crop, no cut line.
+        let fullL = SheetRenderer.render(sheet: fullLandscapeSheet, dpi: 100, cropToFill: true, cutMarks: true, guideLine: true, imageFor: provider)!
+        savePNG(fullL, "folha_inteira_20x15_paisagem.png")
+        check(fullL.width == 800 && fullL.height == 600, "folha inteira horizontal 800×600 px a 100 dpi (obtido \(fullL.width)×\(fullL.height))")
+        check(isBlue(pixel(fullL, 400, 300)), "centro da folha inteira horizontal é azul, obtido \(describe(pixel(fullL, 400, 300)))")
+        check(isBlue(pixel(fullL, 400, 590)), "base da folha inteira horizontal é azul, obtido \(describe(pixel(fullL, 400, 590)))")
+        check(isWhite(pixel(fullL, 400, 20)), "banda branca no topo da folha inteira horizontal, obtido \(describe(pixel(fullL, 400, 20)))")
+        // A landscape photo is cropped on the sides only: left/right edges show the blue photo, not white margins.
+        check(!isWhite(pixel(fullL, 3, 300)) && !isWhite(pixel(fullL, 796, 300)), "folha inteira horizontal preenchida até aos bordos laterais")
+
+        // Physical print page for full sheets (600 dpi and rotated into the other paper orientation).
+        let fullPage600P = SheetRenderer.renderPage(sheet: fullPortraitSheet, pageOrientation: .portrait, dpi: PaperMetrics.printDPI, cropToFill: true, cutMarks: true, imageFor: provider)!
+        check(fullPage600P.width == 3600 && fullPage600P.height == 4800, "página de impressão 15×20 vertical a 600 dpi = 3600×4800 px (obtido \(fullPage600P.width)×\(fullPage600P.height))")
+        let fullPage600L = SheetRenderer.renderPage(sheet: fullLandscapeSheet, pageOrientation: .landscape, dpi: PaperMetrics.printDPI, cropToFill: true, cutMarks: true, imageFor: provider)!
+        check(fullPage600L.width == 4800 && fullPage600L.height == 3600, "página de impressão 20×15 horizontal a 600 dpi = 4800×3600 px (obtido \(fullPage600L.width)×\(fullPage600L.height))")
+        let fullRotPortrait = SheetRenderer.renderPage(sheet: fullLandscapeSheet, pageOrientation: .portrait, dpi: 100, cropToFill: true, cutMarks: false, imageFor: provider)!
+        savePNG(fullRotPortrait, "pagina_folha_inteira_horizontal_em_papel_vertical.png")
+        check(fullRotPortrait.width == 600 && fullRotPortrait.height == 800, "folha inteira horizontal em página vertical: 600×800 px")
+        check(isBlue(pixel(fullRotPortrait, 300, 400)), "folha inteira horizontal rodada na página vertical: centro azul, obtido \(describe(pixel(fullRotPortrait, 300, 400)))")
+        let fullRotLandscape = SheetRenderer.renderPage(sheet: fullPortraitSheet, pageOrientation: .landscape, dpi: 100, cropToFill: true, cutMarks: false, imageFor: provider)!
+        savePNG(fullRotLandscape, "pagina_folha_inteira_vertical_em_papel_horizontal.png")
+        check(fullRotLandscape.width == 800 && fullRotLandscape.height == 600, "folha inteira vertical em página horizontal: 800×600 px")
+        check(isRed(pixel(fullRotLandscape, 400, 300)), "folha inteira vertical rodada na página horizontal: centro vermelho, obtido \(describe(pixel(fullRotLandscape, 400, 300)))")
+
         // 7. PDF export -------------------------------------------------------------------
         section("7. Exportação PDF")
-        let exportSheets = [sheetSide, sheetStack, Sheet(index: 3, layout: .sideBySide, cells: [pExif, pRed], isDuplicate: false)]
+        let exportSheets = [
+            sheetSide, sheetStack,
+            Sheet(index: 3, layout: .sideBySide, cells: [pExif, pRed], isDuplicate: false),
+            Sheet(index: 4, layout: .fullPortrait, cells: [pRed], isDuplicate: false),
+            Sheet(index: 5, layout: .fullLandscape, cells: [pBlue], isDuplicate: false)
+        ]
         let pdfURL = outputDir.appendingPathComponent("fotografias_15x20.pdf")
         try PDFExporter.export(sheets: exportSheets, cropToFill: true, cutMarks: false, to: pdfURL, dpi: 150, imageFor: provider)
         guard let doc = CGPDFDocument(pdfURL as CFURL) else {
             print("✘ PDF não foi criado")
             exit(1)
         }
-        check(doc.numberOfPages == 3, "PDF com 3 páginas (obtido \(doc.numberOfPages))")
+        check(doc.numberOfPages == 5, "PDF com 5 páginas (obtido \(doc.numberOfPages))")
         let box0 = doc.page(at: 1)!.getBoxRect(.mediaBox)
         let box1 = doc.page(at: 2)!.getBoxRect(.mediaBox)
         let box2 = doc.page(at: 3)!.getBoxRect(.mediaBox)
+        let box3 = doc.page(at: 4)!.getBoxRect(.mediaBox)
+        let box4 = doc.page(at: 5)!.getBoxRect(.mediaBox)
         check(box0.size == CGSize(width: 576, height: 432), "página 1 do PDF em 8×6″ (obtido \(box0.size))")
         check(box1.size == CGSize(width: 432, height: 576), "página 2 do PDF em 6×8″ (obtido \(box1.size))")
         check(box2.size == CGSize(width: 576, height: 432), "página 3 do PDF em 8×6″ (obtido \(box2.size))")
+        check(box3.size == CGSize(width: 432, height: 576), "página 4 do PDF (15×20 vertical) em 6×8″ (obtido \(box3.size))")
+        check(box4.size == CGSize(width: 576, height: 432), "página 5 do PDF (15×20 horizontal) em 8×6″ (obtido \(box4.size))")
         let rendered0 = renderPDFPage(doc, 1)
         let rendered1 = renderPDFPage(doc, 2)
         let rendered2 = renderPDFPage(doc, 3)
+        let rendered3 = renderPDFPage(doc, 4)
+        let rendered4 = renderPDFPage(doc, 5)
         savePNG(rendered0, "pdf_pagina1.png")
         savePNG(rendered1, "pdf_pagina2.png")
         savePNG(rendered2, "pdf_pagina3.png")
+        savePNG(rendered3, "pdf_pagina4_folha_inteira_vertical.png")
+        savePNG(rendered4, "pdf_pagina5_folha_inteira_horizontal.png")
         check(isRed(pixel(rendered0, 200, 300)) && isGreen(pixel(rendered0, 600, 300)), "conteúdo da página 1 do PDF (lado a lado)")
         check(isBlue(pixel(rendered1, 432, 288)) && isOrange(pixel(rendered1, 432, 864)), "conteúdo da página 2 do PDF (empilhada), obtido \(describe(pixel(rendered1, 432, 288))) / \(describe(pixel(rendered1, 432, 864)))")
         // Page 3: EXIF-rotated photo (purple) on the left, red on the right.
         let leftCenter = pixel(rendered2, 200, 300)
         check(leftCenter.b > 120 && leftCenter.r > 80 && leftCenter.g < 90, "página 3: foto EXIF (roxa) à esquerda, obtido \(describe(leftCenter))")
         check(isRed(pixel(rendered2, 600, 300)), "página 3: foto vermelha à direita")
+        // Page 4: single full 15×20 cm portrait photo (red), occupying the whole 864×1152 px page.
+        check(isRed(pixel(rendered3, 432, 576)), "página 4 do PDF: folha inteira vertical, centro vermelho, obtido \(describe(pixel(rendered3, 432, 576)))")
+        check(isWhite(pixel(rendered3, 432, 30)), "página 4 do PDF: topo com a banda branca da foto, obtido \(describe(pixel(rendered3, 432, 30)))")
+        check(isRed(pixel(rendered3, 20, 576)) && isRed(pixel(rendered3, 850, 576)), "página 4 do PDF: foto preenche toda a largura da página")
+        // Page 5: single full 20×15 cm landscape photo (blue) on a 1152×864 px page.
+        check(isBlue(pixel(rendered4, 576, 432)), "página 5 do PDF: folha inteira horizontal, centro azul, obtido \(describe(pixel(rendered4, 576, 432)))")
+        check(isWhite(pixel(rendered4, 576, 30)), "página 5 do PDF: topo com a banda branca da foto, obtido \(describe(pixel(rendered4, 576, 30)))")
+        check(isBlue(pixel(rendered4, 10, 432)) && isBlue(pixel(rendered4, 1140, 432)), "página 5 do PDF: foto preenche toda a largura da página")
 
         // Full-resolution export (used by the app).
         let pdfFullURL = outputDir.appendingPathComponent("fotografias_15x20_600dpi.pdf")
@@ -376,6 +468,9 @@ enum RenderTests {
         check(PrintController.jobOrientation(for: [sheetStack, sheetSide, sheetStack]) == .portrait, "job misto: maioria vertical → portrait")
         check(PrintController.jobOrientation(for: [sheetSide]) == .landscape, "job só lado a lado → landscape")
         check(PrintController.jobOrientation(for: [sheetStack]) == .portrait, "job só empilhado → portrait")
+        check(PrintController.jobOrientation(for: [fullPortraitSheet, fullLandscapeSheet]) == .landscape, "job 15×20 misto (empate) → landscape")
+        check(PrintController.jobOrientation(for: [fullPortraitSheet, fullPortraitSheet, fullLandscapeSheet]) == .portrait, "job 15×20 com maioria vertical → portrait")
+        check(PrintController.jobOrientation(for: [fullLandscapeSheet]) == .landscape, "job 15×20 só horizontal → landscape")
 
         // As opções escolhidas no diálogo ficam guardadas e são reaplicadas na impressão seguinte.
         PrintController.forgetSavedPrintInfo()

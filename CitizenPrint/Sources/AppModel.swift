@@ -79,6 +79,9 @@ final class AppModel: ObservableObject {
 
     var isImporting: Bool { pendingImports > 0 }
 
+    /// True when every photo is printed alone on a full 15×20 cm sheet.
+    var isFullSheetMode: Bool { layoutMode == .fullSheet }
+
     var sheets: [Sheet] {
         SheetBuilder.sheets(photos: photos, mode: layoutMode, duplicateLast: duplicateLast)
     }
@@ -98,7 +101,9 @@ final class AppModel: ObservableObject {
     func presentOpenPanel() {
         let panel = NSOpenPanel()
         panel.title = "Adicionar fotografias"
-        panel.message = "Escolha as fotografias 10×15 cm para imprimir em folhas 15×20 cm (duas por folha)."
+        panel.message = isFullSheetMode
+            ? "Escolha as fotografias para imprimir em folhas 15×20 cm (uma fotografia 15×20 cm por folha)."
+            : "Escolha as fotografias para imprimir em folhas 15×20 cm (duas fotos 10×15 cm por folha)."
         panel.prompt = "Adicionar"
         panel.allowsMultipleSelection = true
         panel.canChooseFiles = true
@@ -246,7 +251,9 @@ final class AppModel: ObservableObject {
         let panel = NSSavePanel()
         panel.title = "Exportar folhas em PDF"
         panel.prompt = "Exportar"
-        panel.message = "Cada página do PDF é uma folha 15×20 cm com duas fotos 10×15 cm, pronta a imprimir."
+        panel.message = isFullSheetMode
+            ? "Cada página do PDF é uma folha 15×20 cm com uma fotografia 15×20 cm, pronta a imprimir."
+            : "Cada página do PDF é uma folha 15×20 cm com duas fotos 10×15 cm, pronta a imprimir."
         panel.nameFieldStringValue = defaultPDFFileName()
         panel.allowedContentTypes = [.pdf]
         panel.canCreateDirectories = true
