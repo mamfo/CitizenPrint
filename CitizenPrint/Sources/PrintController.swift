@@ -15,12 +15,10 @@ enum PrintJobKind {
 final class PrintPagesView: NSView {
     private let pages: [PrintPage]
     private let pageOrientation: PageOrientation
-    private let cropToFill: Bool
 
-    init(pages: [PrintPage], pageOrientation: PageOrientation, cropToFill: Bool, frame: NSRect) {
+    init(pages: [PrintPage], pageOrientation: PageOrientation, frame: NSRect) {
         self.pages = pages
         self.pageOrientation = pageOrientation
-        self.cropToFill = cropToFill
         super.init(frame: frame)
     }
 
@@ -49,7 +47,6 @@ final class PrintPagesView: NSView {
             page,
             pageOrientation: pageOrientation,
             dpi: PaperMetrics.printDPI,
-            cropToFill: cropToFill,
             imageFor: { photo in
                 PhotoLoader.fullImage(for: photo, maxPixel: PaperMetrics.maxSourcePixel)
             }
@@ -183,8 +180,10 @@ enum PrintController {
         info.rightMargin = 0
         info.topMargin = 0
         info.bottomMargin = 0
-        info.horizontalPagination = .fit
-        info.verticalPagination = .fit
+        // Clip (not fit) keeps the page at 100 % and lets it run to the paper edges: even if a
+        // driver reports a smaller imageable area, the photo is never shrunk with white borders.
+        info.horizontalPagination = .clip
+        info.verticalPagination = .clip
         info.isHorizontallyCentered = false
         info.isVerticallyCentered = false
         info.scalingFactor = 1.0
@@ -232,9 +231,10 @@ enum PrintController {
     /// Shows the standard macOS print panel (application modal) with the right page preset.
     /// Each virtual 15×20 cm sheet of a two-up mode becomes two 4×6″ pages (one photo each), so
     /// the CY-02 prints and cuts two individual 10×15 cm photos. Full-sheet sheets become one
-    /// 6×8″ page each. Returns `true` when the job was sent to the printer or saved from the panel.
+    /// 6×8″ page each. Every page is printed borderless, with the photo filling the paper edge
+    /// to edge. Returns `true` when the job was sent to the printer or saved from the panel.
     @discardableResult
-    static func run(sheets: [Sheet], cropToFill: Bool) -> Bool {
+    static func run(sheets: [Sheet]) -> Bool {
         let pages = PrintPageBuilder.pages(from: sheets)
         guard !pages.isEmpty else { return false }
         let kind = jobKind(for: pages)
@@ -243,7 +243,6 @@ enum PrintController {
         let view = PrintPagesView(
             pages: pages,
             pageOrientation: orientation,
-            cropToFill: cropToFill,
             frame: NSRect(origin: .zero, size: info.paperSize)
         )
         let operation = NSPrintOperation(view: view, printInfo: info)

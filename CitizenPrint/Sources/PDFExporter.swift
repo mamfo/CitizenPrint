@@ -28,7 +28,6 @@ enum PDFExporter {
 
     static func export(
         pages: [PrintPage],
-        cropToFill: Bool,
         to url: URL,
         dpi: CGFloat = PaperMetrics.exportDPI,
         imageFor: (Photo) -> CGImage?
@@ -56,7 +55,6 @@ enum PDFExporter {
             guard let image = SheetRenderer.renderPrintPage(
                 page,
                 dpi: dpi,
-                cropToFill: cropToFill,
                 imageFor: imageFor
             ) else {
                 ctx.endPDFPage()

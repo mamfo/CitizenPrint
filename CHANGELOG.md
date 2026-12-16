@@ -1,5 +1,11 @@
 # Novidades do CitizenPrint
 
+## [1.6.0] - 2026-12-16
+
+- **Impressão sempre sem margens (borderless)**: as fotografias enchem agora a página de bordo a bordo em todos os formatos. Foi removida a opção «Caber inteira», que deixava margens brancas; quando a proporção da foto difere da do papel (2:3 nas fotos 10×15 cm; 3:4 nas fotos 15×20 cm), o excesso é recortado simetricamente ao centro.
+- Impressão com paginação *clip* a 100 % (sem escala): mesmo que o driver reporte uma área imprimível menor, a fotografia nunca é encolhida com bordas brancas.
+- Interface, ajuda e exportação PDF simplificadas (sem a opção de ajuste «caber»); **220 testes automáticos**.
+
 ## [1.5.1] - 2026-12-16
 
 - **Menu lateral corrigido**: o conteúdo da barra lateral (logótipo, lista de fotos, opções, resumo e botões) fica agora centrado com margens iguais de 16 px à esquerda e à direita.

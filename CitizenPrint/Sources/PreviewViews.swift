@@ -129,7 +129,7 @@ struct SheetCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            SheetPaperView(sheet: sheet, cropToFill: model.cropToFill)
+            SheetPaperView(sheet: sheet)
 
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -179,16 +179,16 @@ struct SheetBadge: View {
 }
 
 /// Renders and displays one virtual 15×20 cm strip. The image is produced off the main thread
-/// and refreshed whenever the sheet content or the crop mode change. Two-up strips get a dashed
-/// divider between the two individual photos (on-screen only; the printer cuts each photo).
+/// and refreshed whenever the sheet content changes. Photos always fill their cells edge to
+/// edge (borderless). Two-up strips get a dashed divider between the two individual photos
+/// (on-screen only; the printer cuts each photo).
 struct SheetPaperView: View {
     let sheet: Sheet
-    let cropToFill: Bool
 
     @StateObject private var state = SheetPreviewState()
 
     private var renderKey: String {
-        "\(sheet.id)|\(cropToFill)"
+        sheet.id
     }
 
     private var aspectRatio: CGFloat {
@@ -218,13 +218,11 @@ struct SheetPaperView: View {
         .shadow(color: Color.black.opacity(0.24), radius: 10, x: 0, y: 6)
         .task(id: renderKey) {
             let sheet = self.sheet
-            let crop = cropToFill
             let key = renderKey
             let rendered: CGImage? = await Task.detached(priority: .userInitiated) {
                 SheetRenderer.render(
                     sheet: sheet,
                     dpi: PaperMetrics.previewDPI,
-                    cropToFill: crop,
                     showDivider: sheet.layout.isTwoUp,
                     imageFor: { $0.preview }
                 )
@@ -367,7 +365,7 @@ struct HelpPopover: View {
                 helpRow("printer.fill", "Escolha a impressora Citizen CY-02.")
                 helpRow("rectangle.dashed", "Confirme o papel: 4×6″ (10×15 cm) nos modos de duas fotos, ou 6×8″ (15×20 cm) no modo 15×20. Sempre sem margens, a 100 % e sem «ajustar ao papel».")
                 helpRow("scissors", "Não é preciso cortar à mão: a impressora corta cada fotografia automaticamente. A linha tracejada na pré-visualização só separa as duas fotos e nunca é impressa.")
-                helpRow("crop", "Com «Preencher», a foto é ajustada ao formato da impressão (2:3 nas fotos 10×15 cm; 3:4 nas fotos 15×20 cm), recortando o excesso; com «Caber inteira» ficam margens brancas.")
+                helpRow("crop", "Impressão sempre sem margens: a foto enche a página de bordo a bordo. Se a proporção da foto for diferente da do formato (2:3 nas fotos 10×15 cm; 3:4 nas fotos 15×20 cm), o excesso é recortado ao centro.")
                 helpRow("slider.horizontal.3", "Qualidade (High Speed / High Quality), acabamento (Glossy / Matte) e cor definem-se nas opções do driver, dentro do diálogo de impressão.")
                 helpRow("leaf.fill", "Com duas fotos por cada 15×20 cm de rolo poupa metade do papel e da fita de sublimação.")
             }

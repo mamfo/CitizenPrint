@@ -201,20 +201,14 @@ struct SidebarView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            VStack(alignment: .leading, spacing: 5) {
-                Toggle(model.isFullSheetMode ? "Preencher a folha (recortar)" : "Preencher as células (recortar)", isOn: $model.cropToFill)
-                    .help(model.isFullSheetMode
-                          ? "Ligado: a foto preenche toda a folha 15×20 cm, cortando o excesso (o papel tem proporção 3:4 e as fotos 10×15 cm têm 2:3). Desligado: a foto aparece inteira com margens brancas."
-                          : "Ligado: a foto preenche toda a célula 10×15 cm, cortando o excesso. Desligado: a foto aparece inteira com margens brancas.")
-                Toggle("Duplicar a última foto se o número for ímpar", isOn: $model.duplicateLast)
-                    .disabled(model.isFullSheetMode)
-                    .help(model.isFullSheetMode
-                          ? "Disponível apenas nos modos de duas fotos por folha."
-                          : "Ligado: a última folha leva duas cópias da última foto. Desligado: a segunda metade da folha fica em branco.")
-            }
-            .toggleStyle(.checkbox)
-            .controlSize(.small)
-            .font(.system(size: 12.5))
+            Toggle("Duplicar a última foto se o número for ímpar", isOn: $model.duplicateLast)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .font(.system(size: 12.5))
+                .disabled(model.isFullSheetMode)
+                .help(model.isFullSheetMode
+                      ? "Disponível apenas nos modos de duas fotos por folha."
+                      : "Ligado: a última folha leva duas cópias da última foto. Desligado: a segunda metade da folha fica em branco.")
 
             if !model.isFullSheetMode {
                 HStack(alignment: .top, spacing: 7) {
@@ -222,13 +216,13 @@ struct SidebarView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.brandOrange)
                         .padding(.top, 1)
-                    Text("A impressora corta cada foto: 2 fotos individuais 10×15 cm por cada 15×20 cm de rolo.")
+                    Text("Impressão sem margens: a foto enche a página 10×15 cm. A impressora corta cada foto (2 por cada 15×20 cm de rolo).")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 1)
-                .help("Cada fotografia é enviada numa página 4×6″ (10×15 cm); a CY-02 corta o rolo depois de cada foto. Duas fotos usam 8″ de rolo, o mesmo que uma folha 15×20 cm.")
+                .help("Cada fotografia é enviada numa página 4×6″ (10×15 cm) e preenche-a de bordo a bordo, sem margens. Se a proporção da foto diferir da do papel, o excesso é recortado ao centro. A CY-02 corta o rolo depois de cada foto; duas fotos usam 8″ de rolo, o mesmo que uma folha 15×20 cm.")
             }
         }
         .padding(.horizontal, 16)

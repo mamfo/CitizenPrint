@@ -83,12 +83,12 @@ enum SheetRenderer {
     // MARK: Virtual sheets (preview / tests)
 
     /// Renders a virtual 15×20 cm sheet the way the user sees it: 8×6″ for side-by-side and
-    /// full-landscape, 6×8″ for stacked and full-portrait. `showDivider` draws the dashed
-    /// on-screen line between the two individual photos of a two-up strip (never printed).
+    /// full-landscape, 6×8″ for stacked and full-portrait. The photos always fill their cells
+    /// edge to edge (borderless). `showDivider` draws the dashed on-screen line between the two
+    /// individual photos of a two-up strip (never printed).
     static func render(
         sheet: Sheet,
         dpi: CGFloat,
-        cropToFill: Bool,
         showDivider: Bool,
         imageFor: (Photo) -> CGImage?
     ) -> CGImage? {
@@ -96,7 +96,7 @@ enum SheetRenderer {
         guard let ctx = makeBitmapContext(size: size) else { return nil }
         draw(
             sheet: sheet, in: ctx, pixelSize: size, dpi: dpi,
-            cropToFill: cropToFill, showDivider: showDivider, imageFor: imageFor
+            showDivider: showDivider, imageFor: imageFor
         )
         return ctx.makeImage()
     }
@@ -106,7 +106,6 @@ enum SheetRenderer {
         sheet: Sheet,
         pageOrientation: PageOrientation,
         dpi: CGFloat,
-        cropToFill: Bool,
         imageFor: (Photo) -> CGImage?
     ) -> CGImage? {
         renderOnPage(
@@ -116,7 +115,7 @@ enum SheetRenderer {
         ) { ctx, pixelSize in
             draw(
                 sheet: sheet, in: ctx, pixelSize: pixelSize, dpi: dpi,
-                cropToFill: cropToFill, showDivider: false, imageFor: imageFor
+                showDivider: false, imageFor: imageFor
             )
         }
     }
@@ -124,17 +123,17 @@ enum SheetRenderer {
     // MARK: Individual print pages
 
     /// Renders one print page upright: a single 10×15 cm photo on its own 4×6″/6×4″ page,
-    /// or a full 15×20 cm photo on a 6×8″/8×6″ page. The photo fills the page (cropped) or
-    /// fits inside it with white margins.
+    /// or a full 15×20 cm photo on a 6×8″/8×6″ page. The photo always fills the page edge to
+    /// edge (borderless, full bleed); if its aspect ratio differs from the page, the excess is
+    /// cropped symmetrically around the centre.
     static func renderPrintPage(
         _ page: PrintPage,
         dpi: CGFloat,
-        cropToFill: Bool,
         imageFor: (Photo) -> CGImage?
     ) -> CGImage? {
         let size = uprightPixelSize(page.layout, dpi: dpi)
         guard let ctx = makeBitmapContext(size: size) else { return nil }
-        drawPrintPage(page, in: ctx, pixelSize: size, cropToFill: cropToFill, imageFor: imageFor)
+        drawPrintPage(page, in: ctx, pixelSize: size, imageFor: imageFor)
         return ctx.makeImage()
     }
 
@@ -146,7 +145,6 @@ enum SheetRenderer {
         _ page: PrintPage,
         pageOrientation: PageOrientation,
         dpi: CGFloat,
-        cropToFill: Bool,
         imageFor: (Photo) -> CGImage?
     ) -> CGImage? {
         let pixelSize = page.layout.isFullSheet
@@ -157,7 +155,7 @@ enum SheetRenderer {
             pageOrientation: pageOrientation,
             pagePixelSize: pixelSize
         ) { ctx, size in
-            drawPrintPage(page, in: ctx, pixelSize: size, cropToFill: cropToFill, imageFor: imageFor)
+            drawPrintPage(page, in: ctx, pixelSize: size, imageFor: imageFor)
         }
     }
 
@@ -165,7 +163,6 @@ enum SheetRenderer {
         _ page: PrintPage,
         in ctx: CGContext,
         pixelSize: CGSize,
-        cropToFill: Bool,
         imageFor: (Photo) -> CGImage?
     ) {
         let canvas = CGRect(origin: .zero, size: pixelSize)
@@ -174,7 +171,7 @@ enum SheetRenderer {
         ctx.setFillColor(white)
         ctx.fill(canvas)
         if let image = imageFor(page.photo) {
-            drawPhoto(image, rotation: page.photo.rotation, in: canvas, cropToFill: cropToFill, ctx: ctx)
+            drawPhoto(image, rotation: page.photo.rotation, in: canvas, ctx: ctx)
         }
         ctx.restoreGState()
     }
@@ -237,7 +234,6 @@ enum SheetRenderer {
         in ctx: CGContext,
         pixelSize: CGSize,
         dpi: CGFloat,
-        cropToFill: Bool,
         showDivider: Bool,
         imageFor: (Photo) -> CGImage?
     ) {
@@ -275,7 +271,7 @@ enum SheetRenderer {
             ctx.setFillColor(white)
             ctx.fill(rect)
             guard let photo, let image = imageFor(photo) else { continue }
-            drawPhoto(image, rotation: photo.rotation, in: rect, cropToFill: cropToFill, ctx: ctx)
+            drawPhoto(image, rotation: photo.rotation, in: rect, ctx: ctx)
         }
 
         // On-screen only: dashed divider showing that the strip holds two individual photos
@@ -298,8 +294,9 @@ enum SheetRenderer {
         ctx.restoreGState()
     }
 
-    /// Draws one photo into a cell using aspect-fill (crop) or aspect-fit (caber inteira).
-    static func drawPhoto(_ image: CGImage, rotation: Int, in cell: CGRect, cropToFill: Bool, ctx: CGContext) {
+    /// Draws one photo filling the whole cell edge to edge (aspect-fill, borderless) with a
+    /// centred crop when the photo and the cell have different aspect ratios.
+    static func drawPhoto(_ image: CGImage, rotation: Int, in cell: CGRect, ctx: CGContext) {
         let iw = CGFloat(image.width)
         let ih = CGFloat(image.height)
         guard iw > 0, ih > 0 else { return }
@@ -309,9 +306,8 @@ enum SheetRenderer {
         let rotatedWidth = swapped ? ih : iw
         let rotatedHeight = swapped ? iw : ih
 
-        let scale = cropToFill
-            ? max(cell.width / rotatedWidth, cell.height / rotatedHeight)
-            : min(cell.width / rotatedWidth, cell.height / rotatedHeight)
+        // Scale up/down so the photo covers the entire cell; the excess is cropped by the clip.
+        let scale = max(cell.width / rotatedWidth, cell.height / rotatedHeight)
 
         let drawWidth = iw * scale
         let drawHeight = ih * scale

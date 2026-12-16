@@ -22,7 +22,6 @@ final class AppModel: ObservableObject {
 
     @Published var photos: [Photo] = []
     @Published var layoutMode: LayoutMode = .sideBySide { didSet { savePreferences() } }
-    @Published var cropToFill: Bool = true { didSet { savePreferences() } }
     @Published var duplicateLast: Bool = true { didSet { savePreferences() } }
     @Published private(set) var pendingImports: Int = 0
     @Published private(set) var isExporting: Bool = false
@@ -40,7 +39,6 @@ final class AppModel: ObservableObject {
 
     private enum DefaultsKey {
         static let layoutMode = "CitizenPrint.layoutMode"
-        static let cropToFill = "CitizenPrint.cropToFill"
         static let duplicateLast = "CitizenPrint.duplicateLast"
     }
 
@@ -55,7 +53,6 @@ final class AppModel: ObservableObject {
         if let raw = defaults.string(forKey: DefaultsKey.layoutMode), let mode = LayoutMode(rawValue: raw) {
             layoutMode = mode
         }
-        if defaults.object(forKey: DefaultsKey.cropToFill) != nil { cropToFill = defaults.bool(forKey: DefaultsKey.cropToFill) }
         if defaults.object(forKey: DefaultsKey.duplicateLast) != nil { duplicateLast = defaults.bool(forKey: DefaultsKey.duplicateLast) }
     }
 
@@ -63,7 +60,6 @@ final class AppModel: ObservableObject {
         guard !isLoadingPreferences else { return }
         let defaults = UserDefaults.standard
         defaults.set(layoutMode.rawValue, forKey: DefaultsKey.layoutMode)
-        defaults.set(cropToFill, forKey: DefaultsKey.cropToFill)
         defaults.set(duplicateLast, forKey: DefaultsKey.duplicateLast)
     }
 
@@ -250,7 +246,7 @@ final class AppModel: ObservableObject {
         guard !photos.isEmpty else { return }
         let currentSheets = sheets
         let pagesCount = PrintPageBuilder.pages(from: currentSheets).count
-        let success = PrintController.run(sheets: currentSheets, cropToFill: cropToFill)
+        let success = PrintController.run(sheets: currentSheets)
         if success {
             if isFullSheetMode {
                 showToast(currentSheets.count == 1
@@ -283,7 +279,6 @@ final class AppModel: ObservableObject {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
-        let crops = cropToFill
         let pagesDescription: String = fullSheetMode
             ? (pagesToExport.count == 1 ? "1 folha 15×20 cm" : "\(pagesToExport.count) folhas 15×20 cm")
             : (pagesToExport.count == 1 ? "1 foto 10×15 cm" : "\(pagesToExport.count) fotos 10×15 cm")
@@ -291,7 +286,7 @@ final class AppModel: ObservableObject {
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    try PDFExporter.export(pages: pagesToExport, cropToFill: crops, to: url) { photo in
+                    try PDFExporter.export(pages: pagesToExport, to: url) { photo in
                         PhotoLoader.fullImage(for: photo, maxPixel: PaperMetrics.maxSourcePixel)
                     }
                 }.value

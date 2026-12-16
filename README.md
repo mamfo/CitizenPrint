@@ -35,7 +35,7 @@ A app já entrega ao sistema a **página do tamanho certo (4×6″ ou 6×8″)**
   - **Empilhadas** — fotos horizontais 15×10 cm; duas por cada 15×20 cm de rolo, cada uma na sua página 6×4″, cortadas pela impressora;
   - **15×20** — uma fotografia por folha, impressa em **15×20 cm inteira**: na vertical (15×20 cm) para fotos verticais, na horizontal (20×15 cm) para fotos horizontais; a impressora corta no fim da página;
   - **Automático** — escolhe par a par: lado a lado para fotos verticais, empilhadas para fotos horizontais (em pares mistos, lado a lado).
-- **Ajuste:** *Preencher as células / a folha* (recorte central, sangria total) ou *Caber inteira* (foto completa com margens brancas).
+- **Sempre sem margens (borderless):** as fotografias enchem a página de bordo a bordo; se a proporção da foto diferir da do papel, o excesso é recortado simetricamente ao centro.
 - **Número ímpar de fotos** (modos de duas fotos): duplicar a última foto para completar o par (sai uma segunda cópia impressa e cortada pela impressora), ou deixar a segunda metade em branco (não é enviada nenhuma página em branco).
 - **Pré-visualização fiel** de cada tira virtual de 15×20 cm (pares de fotos individuais) ou de cada folha 15×20 cm, com uma linha tracejada apenas no ecrã a separar as duas fotos do par (nunca é impressa), e resumo da poupança (fotos → folhas 15×20 cm equivalentes).
 - **Rodar** fotos 90°, **reordenar** (arrastar na lista ou menu de contexto *Mover para cima/baixo*), **remover** e **limpar**.
@@ -87,7 +87,7 @@ Testes automáticos do motor de composição (sem interface gráfica):
 ./Tests/run_tests.sh
 ```
 
-Correm **222 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″ e cortes pela impressora, rotação, EXIF, modos de ajuste, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos) e gravam imagens de verificação em `build/test-output/`.
+Correm **220 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″ e cortes pela impressora, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos) e gravam imagens de verificação em `build/test-output/`.
 
 ---
 
@@ -146,8 +146,8 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - **Fotos individuais 10×15 cm** → páginas **4×6″** (288×432 pt = 101,6×152,4 mm) para fotos verticais ou **6×4″** (432×288 pt) para fotos horizontais; a 600 dpi: 2400×3600 px ou 3600×2400 px. Duas páginas 4×6″ = 8″ de rolo = uma folha 15×20 cm; o par é mostrado lado a lado ou empilhado na pré-visualização (tira virtual), mas cada foto é enviada e cortada individualmente.
 - **Foto 15×20 cm inteira** → página **6×8″** (432×576 pt) ou 8×6″ (576×432 pt); a 600 dpi: 3600×4800 px ou 4800×3600 px.
 - **Automático / trabalhos mistos:** a orientação maioritária das páginas define a orientação do trabalho (`NSPrintInfo.orientation`); as páginas com a outra orientação são desenhadas rodadas 90° dentro da página física, para que a fotografia saia sempre correta depois de cortada. A pré-visualização do sistema pode mostrar essas páginas rodadas; no papel saem certas (basta rodar a fotografia na mão, como em qualquer impressão 4×6″ de rolo).
-- **Ajuste:** com *Preencher*, a foto é recortada ao centro para encher a página (2:3 nas páginas 4×6″/6×4″; 3:4 nas páginas 6×8″/8×6″); com *Caber inteira*, aparece completa com margens brancas.
-- **Integração com o sistema:** `NSPrintOperation` / `NSPrintInfo` com `paperSize` 288×432 pt (4×6″) ou 432×576 pt (6×8″) conforme o tipo de trabalho, orientação conforme a maioria, margens 0, paginação *fit*, sem centragem e `scalingFactor = 1.0`. Há uma página por fotografia; a vista de impressão desenha cada página a 600 dpi e o sistema entrega-a ao driver, que a corta.
+- **Sempre sem margens (borderless):** a foto é sempre ampliada para cobrir a página inteira, de bordo a bordo (2:3 nas páginas 4×6″/6×4″; 3:4 nas páginas 6×8″/8×6″) e o excesso é recortado simetricamente ao centro. Não existe modo com margens brancas.
+- **Integração com o sistema:** `NSPrintOperation` / `NSPrintInfo` com `paperSize` 288×432 pt (4×6″) ou 432×576 pt (6×8″) conforme o tipo de trabalho, orientação conforme a maioria, margens 0, paginação *clip* (100 %, sem escala, para que o driver nunca encolha a foto com margens), sem centragem e `scalingFactor = 1.0`. Há uma página por fotografia; a vista de impressão desenha cada página a 600 dpi e o sistema entrega-a ao driver, que a corta.
 - **PDF:** uma página por fotografia impressa, com o tamanho e a orientação respetivos (288×432, 432×288, 432×576 ou 576×432 pt), sem margens; as imagens são embutidas em JPEG (qualidade 0,95) para manter o ficheiro leve.
 - **Pré-visualização:** as tiras de duas fotos mostram uma linha tracejada a separar as duas fotos do par (apenas no ecrã; nunca é impressa). Não existem marcas de corte impressas nem guias — o corte é feito pela impressora.
 
@@ -188,7 +188,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── extract_release_notes.py # extrai a secção do CHANGELOG.md para as release notes
 │   └── make_icon.swift          # gerador do ícone com a marca mamfo.net (Core Graphics)
 ├── Tests/
-│   ├── render_tests.swift       # 222 verificações do motor
+│   ├── render_tests.swift       # 220 verificações do motor
 │   └── run_tests.sh
 ├── vendor/                      # (gerado, ignorado pelo git) Sparkle.framework + ferramentas
 └── dist/                        # (gerado, ignorado pelo git) CitizenPrint.app
@@ -207,7 +207,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 ## Limitações e notas
 
 - **Hardware:** o desenvolvimento e os testes foram feitos sem uma Citizen CY-02 ligada. Foram validados o motor de composição, as páginas individuais 4×6″/6×4″ e 6×8″/8×6″, a exportação PDF, o diálogo de impressão nativo (com uma impressora Epson como predefinição do sistema, usando exatamente as mesmas APIs — o painel mostra todas as páginas individuais que serão impressas e cortadas) e a app completa. Se o driver da CY-02 usar nomes ou dimensões de papel ligeiramente diferentes, confirme/escolha **4×6″ / 10×15 cm (PC)** nos modos de duas fotos ou **6×8″ / 15×20 cm (2PC)** no modo 15×20, no diálogo de impressão; a app memoriza a impressora e as definições do driver. O corte por página é feito pela própria CY-02 (cortador automático); se o driver tiver uma opção de corte, mantenha-a ativa.
-- **Formato das células:** no modo *Lado a lado*, fotos horizontais são recortadas para páginas verticais 10×15 cm; no modo *Empilhadas*, fotos verticais são recortadas para páginas horizontais 15×10 cm. O modo *Automático* evita isso escolhendo a disposição adequada a cada par. No modo **15×20**, o papel tem proporção 3:4 (diferente dos 2:3 das fotos 10×15 cm), pelo que *Preencher* recorta ~11 % do lado maior da foto e *Caber inteira* deixa margens brancas. A pré-visualização mostra sempre o resultado antes de imprimir.
+- **Formato das células (sempre sem margens):** no modo *Lado a lado*, fotos horizontais são recortadas para páginas verticais 10×15 cm; no modo *Empilhadas*, fotos verticais são recortadas para páginas horizontais 15×10 cm. O modo *Automático* evita isso escolhendo a disposição adequada a cada par. No modo **15×20**, o papel tem proporção 3:4 (diferente dos 2:3 das fotos 10×15 cm), pelo que a foto é recortada ~11 % no lado maior para encher a folha. A pré-visualização mostra sempre o resultado antes de imprimir.
 - O mesmo ficheiro não é adicionado duas vezes à lista (fotografias repetidas são ignoradas com aviso).
 - Fechar a janela termina a app; a lista de fotos não é guardada entre sessões (as preferências, a configuração de impressão e as definições de actualização são).
 - A assinatura da app é *ad-hoc* (sem conta Apple Developer). O Sparkle aceita actualizações autenticadas por EdDSA; se a app for instalada noutro Mac, poderá ser necessário abrir com *botão direito → Abrir* na primeira vez.
