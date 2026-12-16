@@ -1,0 +1,126 @@
+name: Release
+
+# Publica uma nova versão quando é enviada uma tag vX.Y.Z (ver Scripts/release.sh):
+# compila a app universal, corre os testes, gera o appcast assinado com EdDSA e
+# cria a GitHub Release com o zip e o appcast.xml.
+#
+# A app instalada consulta https://github.com/mamfo/CitizenPrint/releases/latest/download/appcast.xml
+# e actualiza-se automaticamente com o Sparkle.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read and validate version
+        id: version
+        run: |
+          set -euo pipefail
+          FILE_VERSION="$(grep -E '^VERSION=' version.env | head -n 1 | cut -d= -f2- | tr -d '[:space:]')"
+          FILE_BUILD="$(grep -E '^BUILD=' version.env | head -n 1 | cut -d= -f2- | tr -d '[:space:]')"
+          echo "version=$FILE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$FILE_BUILD" >> "$GITHUB_OUTPUT"
+          echo "Versão em version.env: $FILE_VERSION (build $FILE_BUILD)"
+          if [ "${GITHUB_REF_NAME}" != "v$FILE_VERSION" ]; then
+            echo "::error::A tag ${GITHUB_REF_NAME} não corresponde a version.env (VERSION=$FILE_VERSION)."
+            exit 1
+          fi
+          if ! grep -q "^## \[$FILE_VERSION\]" CHANGELOG.md; then
+            echo "::error::Falta a secção '## [$FILE_VERSION]' no CHANGELOG.md."
+            exit 1
+          fi
+
+      - name: Cache Sparkle
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: sparkle-2.11.0-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Build app (universal, ad-hoc signed)
+        run: ./build.sh
+
+      - name: Run tests
+        run: ./Tests/run_tests.sh
+
+      - name: Verify bundle
+        run: |
+          set -euo pipefail
+          APP="dist/CitizenPrint.app"
+          codesign --verify --deep --strict "$APP"
+          lipo -archs "$APP/Contents/MacOS/CitizenPrint"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Contents/Info.plist"
+
+      - name: Package and generate signed appcast
+        id: package
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SPARKLE_ED_PRIVATE_KEY:-}" ]; then
+            echo "::error::Falta o secret SPARKLE_ED_PRIVATE_KEY (chave privada EdDSA do Sparkle)."
+            exit 1
+          fi
+          VERSION="${{ steps.version.outputs.version }}"
+          RELEASE_DIR="$RUNNER_TEMP/release"
+          rm -rf "$RELEASE_DIR"
+          mkdir -p "$RELEASE_DIR"
+
+          # Zip no formato aceite pelo Sparkle (preserva symlinks e permissões)
+          ditto -c -k --keepParent "dist/CitizenPrint.app" "$RELEASE_DIR/CitizenPrint-$VERSION.zip"
+
+          # Notas de versão em Markdown a partir do CHANGELOG.md
+          python3 Scripts/extract_release_notes.py "$VERSION" CHANGELOG.md "$RELEASE_DIR/CitizenPrint-$VERSION.md"
+
+          # appcast.xml com URL de download na release e assinatura EdDSA
+          printf '%s\n' "$SPARKLE_ED_PRIVATE_KEY" | vendor/Sparkle-2.11.0/bin/generate_appcast \
+            --ed-key-file - \
+            --embed-release-notes \
+            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/" \
+            --link "https://github.com/${GITHUB_REPOSITORY}" \
+            "$RELEASE_DIR"
+
+          echo "--- release dir ---"
+          ls -la "$RELEASE_DIR"
+          echo "--- appcast.xml ---"
+          cat "$RELEASE_DIR/appcast.xml"
+          ZIP_SIZE="$(stat -f%z "$RELEASE_DIR/CitizenPrint-$VERSION.zip")"
+          echo "zip_size=$ZIP_SIZE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          RELEASE_DIR="$RUNNER_TEMP/release"
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release v$VERSION já existe; a actualizar os ficheiros."
+            gh release upload "v$VERSION" \
+              "$RELEASE_DIR/CitizenPrint-$VERSION.zip" \
+              "$RELEASE_DIR/appcast.xml" \
+              --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "v$VERSION" \
+              "$RELEASE_DIR/CitizenPrint-$VERSION.zip" \
+              "$RELEASE_DIR/appcast.xml" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "CitizenPrint $VERSION" \
+              --notes-file "$RELEASE_DIR/CitizenPrint-$VERSION.md"
+          fi
+          echo "✔ Release publicada: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}"
