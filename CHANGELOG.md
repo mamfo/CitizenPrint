@@ -1,5 +1,10 @@
 # Novidades do CitizenPrint
 
+## [1.1.1] - 2026-12-16
+
+- Janela **Definições**: os interruptores de actualizações automáticas sincronizam-se agora com o estado real do Sparkle e mostram a data da última verificação de actualizações.
+- Pequenas melhorias de texto e de estabilidade.
+
 ## [1.1.0] - 2026-12-16
 
 - **Actualizações automáticas** com Sparkle 2.11: a app verifica diariamente as releases do GitHub, descarrega e instala novas versões em segundo plano (assinatura EdDSA verificada antes de instalar).

@@ -47,17 +47,54 @@ struct CheckForUpdatesView: View {
     }
 }
 
+/// Observa o estado real do Sparkle para a janela de Definições: os interruptores
+/// mantêm-se sincronizados mesmo que o utilizador mude as opções no diálogo de actualização.
+final class UpdaterSettingsModel: ObservableObject {
+    @Published var automaticallyChecksForUpdates: Bool
+    @Published var automaticallyDownloadsUpdates: Bool
+    @Published var lastUpdateCheckDate: Date?
+
+    private let updater: SPUUpdater
+    private var cancellables = Set<AnyCancellable>()
+
+    init(updater: SPUUpdater) {
+        self.updater = updater
+        automaticallyChecksForUpdates = updater.automaticallyChecksForUpdates
+        automaticallyDownloadsUpdates = updater.automaticallyDownloadsUpdates
+        lastUpdateCheckDate = updater.lastUpdateCheckDate
+
+        updater.publisher(for: \.automaticallyChecksForUpdates)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.automaticallyChecksForUpdates = $0 }
+            .store(in: &cancellables)
+        updater.publisher(for: \.automaticallyDownloadsUpdates)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.automaticallyDownloadsUpdates = $0 }
+            .store(in: &cancellables)
+        updater.publisher(for: \.lastUpdateCheckDate)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.lastUpdateCheckDate = $0 }
+            .store(in: &cancellables)
+    }
+
+    func setAutomaticallyChecksForUpdates(_ value: Bool) {
+        updater.automaticallyChecksForUpdates = value
+    }
+
+    func setAutomaticallyDownloadsUpdates(_ value: Bool) {
+        updater.automaticallyDownloadsUpdates = value
+    }
+}
+
 /// Janela de Definições (⌘,): controla as actualizações automáticas do Sparkle.
 /// As propriedades do updater são guardadas pelo próprio Sparkle em NSUserDefaults.
 struct UpdateSettingsView: View {
     private let updater: SPUUpdater
-    @StateObject private var autoChecks: LocalState<Bool>
-    @StateObject private var autoDownloads: LocalState<Bool>
+    @StateObject private var model: UpdaterSettingsModel
 
     init(updater: SPUUpdater) {
         self.updater = updater
-        _autoChecks = StateObject(wrappedValue: LocalState(updater.automaticallyChecksForUpdates))
-        _autoDownloads = StateObject(wrappedValue: LocalState(updater.automaticallyDownloadsUpdates))
+        _model = StateObject(wrappedValue: UpdaterSettingsModel(updater: updater))
     }
 
     var body: some View {
@@ -86,21 +123,21 @@ struct UpdateSettingsView: View {
                 .foregroundStyle(.tertiary)
 
             VStack(alignment: .leading, spacing: 6) {
-                Toggle("Verificar actualizações automaticamente", isOn: $autoChecks.value)
-                    .onChange(of: autoChecks.value) { _, newValue in
-                        updater.automaticallyChecksForUpdates = newValue
-                    }
+                Toggle("Verificar actualizações automaticamente", isOn: Binding(
+                    get: { model.automaticallyChecksForUpdates },
+                    set: { model.setAutomaticallyChecksForUpdates($0) }
+                ))
                 Text("A app procura novas versões no GitHub uma vez por dia.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 20)
 
-                Toggle("Descarregar e instalar automaticamente", isOn: $autoDownloads.value)
-                    .disabled(!autoChecks.value)
-                    .onChange(of: autoDownloads.value) { _, newValue in
-                        updater.automaticallyDownloadsUpdates = newValue
-                    }
-                    .padding(.top, 4)
+                Toggle("Descarregar e instalar automaticamente", isOn: Binding(
+                    get: { model.automaticallyDownloadsUpdates },
+                    set: { model.setAutomaticallyDownloadsUpdates($0) }
+                ))
+                .disabled(!model.automaticallyChecksForUpdates)
+                .padding(.top, 4)
                 Text("As actualizações são descarregadas em segundo plano e instaladas quando fechar a app.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
@@ -117,6 +154,10 @@ struct UpdateSettingsView: View {
                     .font(.system(size: 12, weight: .medium))
             }
 
+            Text(lastCheckText)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+
             Divider()
 
             HStack(alignment: .top, spacing: 7) {
@@ -132,5 +173,16 @@ struct UpdateSettingsView: View {
         }
         .padding(22)
         .frame(width: 480)
+    }
+
+    private var lastCheckText: String {
+        guard let date = model.lastUpdateCheckDate else {
+            return "Ainda não foi feita nenhuma verificação de actualizações."
+        }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .long
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return "Última verificação de actualizações: \(formatter.string(from: date))."
     }
 }
