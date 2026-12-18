@@ -1,4 +1,6 @@
-# CitizenPrint
+# FotoPrint
+
+> A app chamava-se **CitizenPrint**; o repositório no GitHub mantém o nome `mamfo/CitizenPrint` para preservar as actualizações e os links. O identificador interno da app (`pt.citizenprint.app`) foi mantido para continuidade das actualizações Sparkle, preferências e licenças; os dados antigos em `~/Library/Application Support/CitizenPrint` são migrados automaticamente para `~/Library/Application Support/FotoPrint` na primeira execução.
 
 **Um produto [mamfo.net](https://mamfo.net) Software** — a identidade visual da app usa a marca mamfo.net (símbolo em gradiente azul → laranja com o «M» branco) no ícone, na barra lateral, nas Definições, no painel «Acerca de» e na Ajuda.
 
@@ -46,7 +48,7 @@ O driver macOS da Citizen para a CY-02 (`CY.ppd`, versão 1.0.2) tem **papéis d
 - **Imprimir** (`⌘P`) através do diálogo nativo do macOS, já com a impressora Citizen CY-02 e o papel certo pré-selecionados (ex.: `PR (4x6)x2`), sem margens e a 100 %, uma página por fotografia, e um painel de lembrete no topo com o papel a confirmar e a explicação do corte automático. A impressora e as opções do driver escolhidas ficam memorizadas.
 - **Exportar PDF** (`⇧⌘E`): uma página por fotografia impressa — 4×6″/6×4″ (fotos 10×15 cm) ou 6×8″/8×6″ (fotos 15×20 cm) — a 600 dpi e JPEG de alta qualidade, pronta a arquivar ou a imprimir.
 - **Modo Evento (fotografias por número)**: alternável com o modo Fotografias no topo da barra lateral (requer licença activa):
-  - iniciar um evento com nome — todas as fotografias impressas ficam registadas no total desse evento; terminar o evento grava os totais num ficheiro **CSV** ou **JSON** (pronto para folha de cálculo ou futura integração CRM) e arquiva o evento em `~/Library/Application Support/CitizenPrint/eventos.json`;
+  - iniciar um evento com nome — todas as fotografias impressas ficam registadas no total desse evento; terminar o evento grava os totais num ficheiro **CSV** ou **JSON** (pronto para folha de cálculo ou futura integração CRM) e arquiva o evento em `~/Library/Application Support/FotoPrint/eventos.json`;
   - escolher a pasta das fotografias numeradas e escrever os números (um por linha; linhas inválidas são ignoradas; **números repetidos são aceites e contam como cópias adicionais** — ex.: `101`, `101`, `102` imprime duas cópias da foto 101 e uma da 102);
   - **Folha demo 15×20 cm na horizontal (20×15 cm)**: imprime todas as fotografias numeradas da pasta em folhas 15×20 cm na horizontal no papel `(6x8)` da CY-02, com **9 miniaturas por folha (3 colunas × 3 linhas)** e o **número da fotografia** em destaque (etiqueta azul) por baixo de cada miniatura; o cabeçalho mostra o nome do evento e `Folha X de N`. As folhas demo não contam como fotografias impressas no evento;
   - **Renomear fotos…** renomeia os ficheiros originais dessa pasta, por ordem natural do nome, para números sequenciais sem zeros à esquerda (`1.jpg`, `2.jpg`, …), com número inicial configurável, mantendo as extensões; é pedida confirmação antes de alterar os nomes e os números escritos são limpos;
@@ -74,16 +76,16 @@ O driver macOS da Citizen para a CY-02 (`CY.ppd`, versão 1.0.2) tem **papéis d
 
 ## Instalar e compilar
 
-A app está instalada neste Mac em `/Applications/CitizenPrint.app`. A partir do código:
+A app está instalada neste Mac em `/Applications/FotoPrint.app`. A partir do código:
 
 ```bash
 # Na pasta do projeto:
-./build.sh            # binário universal (arm64 + x86_64) → dist/CitizenPrint.app
+./build.sh            # binário universal (arm64 + x86_64) → dist/FotoPrint.app
 ./build.sh --native   # só a arquitectura deste Mac (mais rápido)
 
 # Abrir / instalar:
-open dist/CitizenPrint.app
-cp -R dist/CitizenPrint.app /Applications/    # substitui a versão instalada
+open dist/FotoPrint.app
+cp -R dist/FotoPrint.app /Applications/    # substitui a versão instalada
 ```
 
 O script `build.sh`:
@@ -102,14 +104,14 @@ Testes automáticos do motor de composição (sem interface gráfica):
 ./Tests/run_tests.sh
 ```
 
-Correm **404 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos, números/ficheiros do modo Evento incluindo cópias repetidas, renomeação de fotografias para números incluindo colisões e erros, folha demo horizontal 15×20 com 9 miniaturas numeradas por folha e paginação, arquivo e exportação CSV/JSON de eventos com cópias e impressões simuladas, validação de licenças Ed25519 e bloqueio ao número de série do Mac, modo limitado) e gravam imagens de verificação em `build/test-output/`.
+Correm **411 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos, números/ficheiros do modo Evento incluindo cópias repetidas, renomeação de fotografias para números incluindo colisões e erros, folha demo horizontal 15×20 com 9 miniaturas numeradas por folha e paginação, migração de dados CitizenPrint → FotoPrint, arquivo e exportação CSV/JSON de eventos com cópias e impressões simuladas, validação de licenças Ed25519 e bloqueio ao número de série do Mac, modo limitado) e gravam imagens de verificação em `build/test-output/`.
 
 ---
 
 ## Como usar
 
 1. Ligue a Citizen CY-02, carregue o rolo de 6″ (15×20 cm) e confirme que o driver está instalado em *Definições do Sistema → Impressoras e Scanners*.
-2. Abra o **CitizenPrint** e adicione as fotografias (arraste-as para a janela, use *Adicionar fotografias…* ou `⌘O`).
+2. Abra o **FotoPrint** e adicione as fotografias (arraste-as para a janela, use *Adicionar fotografias…* ou `⌘O`).
 3. Escolha a disposição em **Disposição** (Lado a lado, Empilhadas, 15×20 ou Automático) e confirme na pré-visualização que cada tira/folha tem as fotos que quer. Use *Rodar 90°* e *Mover para cima/baixo* para ajustar.
 4. Clique **Imprimir** (`⌘P`). O botão indica o número de fotografias que vão ser impressas (ex.: **Imprimir 6 fotos**) ou de folhas 15×20 cm no modo 15×20.
 5. No diálogo de impressão do macOS confirme:
@@ -141,7 +143,7 @@ Correm **404 verificações** (emparelhamento, disposição automática, folha i
 - **CSV** — uma linha de totais: `evento_id,evento,inicio,fim,total_fotos,total_impressoes` (datas ISO 8601; o nome do evento é escapado segundo RFC 4180).
 - **JSON** — documento estruturado para futura integração com CRM:
   `schema` (`citizenprint.evento.v1`), `id`, `nome`, `inicio`, `fim`, `total_fotos`, `total_impressoes` e `impressoes` (cada sessão com `id`, `data`, `numeros` e, quando aplicável, `simulada: true` para impressões simuladas de teste). Os totais incluem as cópias repetidas e as impressões simuladas.
-- O arquivo interno fica em `~/Library/Application Support/CitizenPrint/eventos.json`; o histórico do evento activo é guardado no mesmo ficheiro.
+- O arquivo interno fica em `~/Library/Application Support/FotoPrint/eventos.json`; o histórico do evento activo é guardado no mesmo ficheiro.
 
 O total do evento conta os números de fotografias impressos, **incluindo cópias repetidas** (cada linha escrita é uma fotografia/cópia; o histórico e a exportação preservam as repetições, ex.: `101,101,102` com total 3). Nos modos de duas fotos, a cópia extra que completa um par ímpar (comportamento normal da CY-02) não é contada como uma fotografia adicional.
 
@@ -153,7 +155,7 @@ O total do evento conta os números de fotografias impressos, **incluindo cópia
 - **Licença activa** desbloqueia todo o modo Evento, a exportação PDF, impressões sem limite e as actualizações automáticas. A ativação faz-se em **Definições** (`⌘,`): copie o **número de série deste Mac** mostrado aí, cole o código de licença recebido e clique **Ativar licença**.
 - **Segurança:** cada licença é um código `CP1.<payload>.<assinatura>` assinado com **Ed25519** (CryptoKit) e contém o titular, o número de série da licença, o número de série do Mac (`hardware`) e a validade (permanente ou expiração opcional). A app valida a assinatura com a chave pública embutida em `LicenseCore.swift` e recusa licenças de outro Mac, alteradas ou expiradas.
 - **Actualizações:** o Sparkle só é iniciado e só recebe o feed quando existe uma licença activa; sem licença o item *Verificar Actualizações…* fica desactivado e as verificações automáticas são desligadas.
-- A licença guardada está em `~/Library/Application Support/CitizenPrint/licenca.txt` (pode ser removida nas Definições).
+- A licença guardada está em `~/Library/Application Support/FotoPrint/licenca.txt` (pode ser removida nas Definições).
 
 ### Emitir licenças (ferramenta local)
 
@@ -188,7 +190,7 @@ A app usa o [Sparkle 2.11](https://sparkle-project.org) e actualiza-se a partir 
   - `SUAutomaticallyUpdate = true` e `SUAllowsAutomaticUpdates = true` (descarrega e instala silenciosamente em segundo plano; a instalação ocorre ao fechar a app)
   - `SUVerifyUpdateBeforeExtraction = true` (verifica a assinatura do arquivo antes de o extrair)
 - O feed `…/releases/latest/download/appcast.xml` é um *asset* de cada release; o GitHub redirecciona sempre para a release mais recente. Cada `appcast.xml` é gerado pelo `generate_appcast` do Sparkle e contém a assinatura EdDSA do zip e as notas de versão em Markdown.
-- O zip da actualização (`CitizenPrint-<versão>.zip`, universal arm64 + x86_64) contém `CitizenPrint.app` na raiz e versões/builds crescentes (`CFBundleVersion` = `sparkle:version`).
+- O zip da actualização (`FotoPrint-<versão>.zip`, universal arm64 + x86_64) contém `FotoPrint.app` na raiz e versões/builds crescentes (`CFBundleVersion` = `sparkle:version`).
 - **Definições (`⌘,`)**: ligar/desligar *Verificar actualizações automaticamente* e *Descarregar e instalar automaticamente*; botão *Verificar Actualizações…*; data da última verificação; ligações para o repositório e para mamfo.net. O menu da aplicação tem *Verificar Actualizações…* e o menu Ajuda tem ligações ao website, ao projecto e às versões.
 - **Segurança das chaves:** a chave privada EdDSA foi gerada uma única vez e está guardada **fora do repositório**, em `~/.config/citizenprint/sparkle_ed25519_key` (permissões 600) e como *secret* `SPARKLE_ED_PRIVATE_KEY` no GitHub Actions. Nunca é incluída no código nem nos arquivos publicados. Guarde uma cópia de segurança; se a perder, as apps já instaladas deixam de aceitar actualizações assinadas com uma chave nova sem rotação de chaves.
 
@@ -202,7 +204,7 @@ A app usa o [Sparkle 2.11](https://sparkle-project.org) e actualiza-se a partir 
    ```
 
    O script incrementa o `BUILD` em `version.env`, sincroniza o `Info.plist`, faz commit, cria a tag `v1.8.0` e envia tudo para o GitHub.
-3. O workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) corre no GitHub Actions: compila a app universal com `./build.sh`, corre os testes, gera o zip, extrai as notas do `CHANGELOG.md`, gera o `appcast.xml` assinado com a chave EdDSA (secret) e cria a GitHub Release `vX.Y.Z` com `CitizenPrint-X.Y.Z.zip` e `appcast.xml`.
+3. O workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) corre no GitHub Actions: compila a app universal com `./build.sh`, corre os testes, gera o zip, extrai as notas do `CHANGELOG.md`, gera o `appcast.xml` assinado com a chave EdDSA (secret) e cria a GitHub Release `vX.Y.Z` com `FotoPrint-X.Y.Z.zip` e `appcast.xml`.
 4. As apps instaladas detectam a nova release no próximo ciclo de verificação (ou imediatamente em *Verificar Actualizações…*) e actualizam-se sozinhas.
 
 O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e testa em cada push para `main` e em pull requests.
@@ -225,14 +227,14 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 
 ```
 .
-├── build.sh                     # compila e cria dist/CitizenPrint.app (universal, Sparkle embutido)
+├── build.sh                     # compila e cria dist/FotoPrint.app (universal, Sparkle embutido)
 ├── version.env                  # VERSION e BUILD (incrementado por Scripts/release.sh)
 ├── CHANGELOG.md                 # notas de versão (origem das release notes e do appcast)
 ├── README.md
 ├── .github/workflows/
 │   ├── release.yml              # tag v* → build + testes + appcast assinado + GitHub Release
 │   └── ci.yml                   # build + testes em push/PR
-├── CitizenPrint/
+├── CitizenPrint/                # pasta de código histórico (o produto compilado chama-se FotoPrint)
 │   ├── Resources/
 │   │   ├── Info.plist           # bundle id, tipos de documento, chaves do Sparkle, copyright mamfo.net
 │   │   └── AppIcon.icns         # ícone: folha com 2 fotos 10×15 + linha de corte a sair da impressora (marca mamfo.net)
@@ -264,10 +266,10 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── license.sh               # utilitário local de licenças (compila/corre license_tool.swift)
 │   └── license_tool.swift       # keygen / issue / inspect de licenças Ed25519
 ├── Tests/
-│   ├── render_tests.swift       # 404 verificações do motor, eventos, cópias, simulação, folha demo, renomeação e licenças
+│   ├── render_tests.swift       # 411 verificações do motor, eventos, cópias, simulação, folha demo, renomeação e licenças
 │   └── run_tests.sh
 ├── vendor/                      # (gerado, ignorado pelo git) Sparkle.framework + ferramentas
-└── dist/                        # (gerado, ignorado pelo git) CitizenPrint.app
+└── dist/                        # (gerado, ignorado pelo git) FotoPrint.app
 ```
 
 ### Notas de implementação
@@ -275,7 +277,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - O código evita macros SwiftUI (`@State`, `#Preview`), usando `ObservableObject`/`@StateObject`/`LocalState`, para poder ser compilado apenas com as Command Line Tools (o plugin `SwiftUIMacros` só existe com o Xcode completo).
 - `Sheet` representa uma **tira virtual de 15×20 cm** (par de fotos ou folha inteira) usada na pré-visualização e no emparelhamento; `PrintPage` representa **uma página física** enviada à impressora. `PrintPageBuilder.pages(from:)` expande cada tira de duas fotos em duas páginas individuais (uma por foto, ignorando metades em branco) e cada folha 15×20 cm numa página 6×8″/8×6″. A app duplica sempre a última foto quando o número é ímpar nos modos de duas fotos, para que todos os pares fiquem completos.
 - O desenho é feito em `SheetRenderer`, partilhado entre a pré-visualização, a impressão e a exportação PDF; os testes cobrem as mesmas funções.
-- **Marca:** `Brand.swift` define as cores da marca (`#2E6BFF`, `#0B3FC0`, `#FF6A00`, texto `#0B2E6B`), o `BrandMarkView`/`BrandLockup` (desenhados em SwiftUI a partir do `logo-mark.svg` do site) e o `BrandCredit`. O ícone (`AppIcon.icns`) é gerado por `Scripts/make_icon.swift` em Core Graphics: uma folha 15×20 cm com duas fotografias 10×15 cm lado a lado (uma cena de fim de tarde e outra costeira), a linha tracejada laranja de corte entre elas, e a frente escura de uma impressora fotográfica com a ranhura de saída, o «M» mamfo.net e uma luz de estado laranja, sobre o gradiente azul → laranja da marca. Para regenerar: `swiftc -O Scripts/make_icon.swift -o build/make_icon && ./build/make_icon CitizenPrint/Resources/AppIcon.icns` (o script gera também o `.iconset` e chama `iconutil`; com um caminho `.png` grava apenas o PNG 1024×1024). A marca também está no `Info.plist` (`NSHumanReadableCopyright`) e nos botões principais (gradiente azul da marca).
+- **Marca:** `Brand.swift` define as cores da marca (`#2E6BFF`, `#0B3FC0`, `#FF6A00`, texto `#0B2E6B`), o `BrandMarkView`/`BrandLockup` (desenhados em SwiftUI a partir do `logo-mark.svg` do site) e o `BrandCredit`. O ícone (`AppIcon.icns`) é gerado por `Scripts/make_icon.swift` em Core Graphics e reproduz o símbolo do website **fotoestudio.mamfo.net** (`favicon.svg`): câmara dourada `#E7B86A` (anel da objetiva, ponto central, corpo superior e flash) sobre quadrado escuro `#1C1917` com cantos arredondados, no enquadramento de ícone macOS com margem transparente e sombra suave. Para regenerar: `swiftc -O Scripts/make_icon.swift -o build/make_icon && ./build/make_icon CitizenPrint/Resources/AppIcon.icns` (o script gera também o `.iconset` e chama `iconutil`; com um caminho `.png` grava apenas o PNG 1024×1024). A marca também está no `Info.plist` (`NSHumanReadableCopyright`) e nos botões principais (gradiente azul da marca).
 - **Driver Citizen CY:** os nomes dos papéis usados pela app foram confirmados no `CY.ppd` oficial (versão 1.0.2): `102x153mmx2` = `PR (4x6)x2`, `153x102mmx2` = `(6x4)x2`, `153x204mm` = `(6x8)`; o manual do driver descreve o *multiple layout* exactamente como duas imagens impressas numa folha 6×8″/15×20 cm e cortadas à saída.
 - O Sparkle é ligado com `-F vendor/Sparkle-2.11.0 -framework Sparkle` e `-Xlinker -rpath -Xlinker @executable_path/../Frameworks`; o framework é copiado com `ditto` para preservar symlinks e assinatura.
 
@@ -290,7 +292,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - O mesmo ficheiro não é adicionado duas vezes à lista (fotografias repetidas são ignoradas com aviso).
 - Fechar a janela termina a app; a lista de fotos e os números por escrever não são guardados entre sessões (as preferências, a pasta do evento, o evento activo/arquivado em `eventos.json`, a licença e a configuração de impressão são).
 - **Licenciamento:** o bloqueio da licença baseia-se na assinatura Ed25519 e no número de série do Mac, verificado offline; não há validação online nem revogação remota. A app é distribuída com assinatura *ad-hoc* (código aberto), pelo que a protecção é dissuasora e adequada a clientes normais, não contra engenharia inversa determinada. A chave privada de licenciamento nunca deve ser commitada; guarde uma cópia de segurança em `~/.config/citizenprint/license_ed25519_key`.
-- **Modo Evento:** os números são procurados apenas na raiz da pasta escolhida, em nomes exactamente numéricos sem zeros à esquerda nem prefixos (`101.jpg` sim; `0101.jpg`/`IMG_0101.jpg` não). Cada linha escrita é uma fotografia/cópia: **números repetidos são aceites e preservados** (grelha, histórico, total do evento e exportação CSV/JSON) para o cliente poder pedir 2 ou mais cópias da mesma foto; a lista de «Não encontradas» mostra cada número em falta uma só vez. A correspondência de extensões segue a ordem de preferência (`jpg`, `jpeg`, `png`, `heic`, `heif`, `tif`, `tiff`, `bmp`, `gif`, `webp`, `jp2`). A **impressão simulada** regista as fotos escolhidas como se fossem impressas (conta no histórico e nos totais; etiqueta `simulada` e `"simulada": true` no JSON), sem abrir o diálogo de impressão nem enviar nada para a impressora; os ficheiros antigos de `eventos.json` sem o campo `simulated` continuam a ser lidos como impressões reais. **Renomear fotos…** altera os nomes originais dos ficheiros de imagem na raiz da pasta (ignora outras extensões e subpastas), por ordem natural do nome, para números sequenciais a partir do número escolhido, mantendo a extensão; usa uma renomeação em duas fases (sem sobrescrever ficheiros) e para imediatamente se houver conflito com um ficheiro/pasta externo. A operação não tem «desfazer» — faça cópia se precisar dos nomes originais. A **folha demo 15×20 cm** usa todas as fotografias numeradas da raiz da pasta (ordenadas pelo número), uma página 8×6″ horizontal (20×15 cm) por cada 9 miniaturas (3×3), com o número de cada foto numa etiqueta azul e o cabeçalho `FOLHA DEMO · <evento>` / `Folha X de N`; imprime no papel `(6x8)` da CY-02 na horizontal (ou 8×6″ genérico) e não entra no total/histórico do evento. O evento activo e os eventos terminados ficam em `~/Library/Application Support/CitizenPrint/eventos.json`; o ficheiro de totais só é gravado quando termina o evento.
+- **Modo Evento:** os números são procurados apenas na raiz da pasta escolhida, em nomes exactamente numéricos sem zeros à esquerda nem prefixos (`101.jpg` sim; `0101.jpg`/`IMG_0101.jpg` não). Cada linha escrita é uma fotografia/cópia: **números repetidos são aceites e preservados** (grelha, histórico, total do evento e exportação CSV/JSON) para o cliente poder pedir 2 ou mais cópias da mesma foto; a lista de «Não encontradas» mostra cada número em falta uma só vez. A correspondência de extensões segue a ordem de preferência (`jpg`, `jpeg`, `png`, `heic`, `heif`, `tif`, `tiff`, `bmp`, `gif`, `webp`, `jp2`). A **impressão simulada** regista as fotos escolhidas como se fossem impressas (conta no histórico e nos totais; etiqueta `simulada` e `"simulada": true` no JSON), sem abrir o diálogo de impressão nem enviar nada para a impressora; os ficheiros antigos de `eventos.json` sem o campo `simulated` continuam a ser lidos como impressões reais. **Renomear fotos…** altera os nomes originais dos ficheiros de imagem na raiz da pasta (ignora outras extensões e subpastas), por ordem natural do nome, para números sequenciais a partir do número escolhido, mantendo a extensão; usa uma renomeação em duas fases (sem sobrescrever ficheiros) e para imediatamente se houver conflito com um ficheiro/pasta externo. A operação não tem «desfazer» — faça cópia se precisar dos nomes originais. A **folha demo 15×20 cm** usa todas as fotografias numeradas da raiz da pasta (ordenadas pelo número), uma página 8×6″ horizontal (20×15 cm) por cada 9 miniaturas (3×3), com o número de cada foto numa etiqueta azul e o cabeçalho `FOLHA DEMO · <evento>` / `Folha X de N`; imprime no papel `(6x8)` da CY-02 na horizontal (ou 8×6″ genérico) e não entra no total/histórico do evento. O evento activo e os eventos terminados ficam em `~/Library/Application Support/FotoPrint/eventos.json`; o ficheiro de totais só é gravado quando termina o evento.
 - A assinatura da app é *ad-hoc* (sem conta Apple Developer). O Sparkle aceita actualizações autenticadas por EdDSA; se a app for instalada noutro Mac, poderá ser necessário abrir com *botão direito → Abrir* na primeira vez.
 - O repositório tem de continuar **público** para que o feed e os downloads das releases funcionem sem credenciais nas apps instaladas.
 - Papel e fita recomendados: mídia genuína Citizen **CY-MS68-A5** (rolo de 6″, 15×20 cm, 350 folhas 15×20 cm ou 700 fotos 4×6″ por rolo) — com esta app dá até 700 fotos 10×15 cm por rolo (duas por cada folha 15×20 cm).

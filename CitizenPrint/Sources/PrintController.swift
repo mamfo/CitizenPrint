@@ -174,16 +174,16 @@ final class DemoPrintReminderController: NSViewController, NSPrintPanelAccessori
 
     func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
         [[
-            .itemName: "CitizenPrint",
+            .itemName: "FotoPrint",
             .itemDescription: "\(sheetCount) \(sheetNoun) 15×20 cm (horizontal) · 9 miniaturas numeradas por folha (3×3) · papel \(paperName)"
         ]]
     }
 
     override func loadView() {
-        title = "CitizenPrint"
+        title = "FotoPrint"
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 76))
 
-        let titleText = "CitizenPrint · \(sheetCount) \(sheetNoun) 15×20 cm (horizontal) · 9 miniaturas por folha"
+        let titleText = "FotoPrint · \(sheetCount) \(sheetNoun) 15×20 cm (horizontal) · 9 miniaturas por folha"
         let titleLabel = NSTextField(labelWithString: titleText)
         titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         titleLabel.frame = NSRect(x: 4, y: 54, width: 412, height: 17)
@@ -254,16 +254,16 @@ final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing
     }
 
     func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
-        [[.itemName: "CitizenPrint", .itemDescription: summaryDescription]]
+        [[.itemName: "FotoPrint", .itemDescription: summaryDescription]]
     }
 
     override func loadView() {
-        title = "CitizenPrint"
+        title = "FotoPrint"
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 76))
 
         let titleText = isFullSheet
-            ? "CitizenPrint · \(pageCount) \(sheetNoun) 15×20 cm · 1 foto 15×20 por folha"
-            : "CitizenPrint · \(pageCount) \(noun) 10×15 cm · corte automático"
+            ? "FotoPrint · \(pageCount) \(sheetNoun) 15×20 cm · 1 foto 15×20 por folha"
+            : "FotoPrint · \(pageCount) \(noun) 10×15 cm · corte automático"
         let titleLabel = NSTextField(labelWithString: titleText)
         titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         titleLabel.frame = NSRect(x: 4, y: 54, width: 412, height: 17)
@@ -504,8 +504,8 @@ enum PrintController {
         operation.showsPrintPanel = true
         operation.showsProgressPanel = true
         operation.jobTitle = kind == .photos10x15
-            ? "CitizenPrint – \(pages.count) \(pages.count == 1 ? "foto" : "fotos") 10×15 cm (corte automático)"
-            : "CitizenPrint – \(pages.count) \(pages.count == 1 ? "folha" : "folhas") 15×20 cm"
+            ? "FotoPrint – \(pages.count) \(pages.count == 1 ? "foto" : "fotos") 10×15 cm (corte automático)"
+            : "FotoPrint – \(pages.count) \(pages.count == 1 ? "folha" : "folhas") 15×20 cm"
         operation.printPanel.addAccessoryController(
             PrintReminderController(pageCount: pages.count, kind: kind, citizenFormat: cyFormat)
         )
@@ -535,8 +535,8 @@ enum PrintController {
         operation.showsPrintPanel = true
         operation.showsProgressPanel = true
         operation.jobTitle = pages.count == 1
-            ? "CitizenPrint – 1 folha demo 15×20 cm (horizontal, 9 miniaturas)"
-            : "CitizenPrint – \(pages.count) folhas demo 15×20 cm (horizontal, 9 miniaturas por folha)"
+            ? "FotoPrint – 1 folha demo 15×20 cm (horizontal, 9 miniaturas)"
+            : "FotoPrint – \(pages.count) folhas demo 15×20 cm (horizontal, 9 miniaturas por folha)"
         operation.printPanel.addAccessoryController(
             DemoPrintReminderController(sheetCount: pages.count, paperName: paperName)
         )

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Utilitário de licenças do CitizenPrint.
+# Utilitário de licenças do FotoPrint.
 #
 # Uso:
 #   Scripts/license.sh keygen [--force]

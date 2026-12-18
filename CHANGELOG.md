@@ -1,4 +1,11 @@
-# Novidades do CitizenPrint
+# Novidades do FotoPrint
+
+## [2.0.0] - 2026-12-18
+
+- **A app passa a chamar-se FotoPrint** (anteriormente CitizenPrint): novo nome no menu, janela, Definições, painel «Acerca de», créditos, nomes dos ficheiros PDF exportados (`FotoPrint-10x15-…pdf` / `FotoPrint-15x20-…pdf`), títulos das janelas de impressão/PDF e pacote de actualização (`FotoPrint-<versão>.zip` com `FotoPrint.app`).
+- **Novo ícone igual ao do website fotoestudio.mamfo.net**: câmara dourada `#E7B86A` (anel da objetiva, centro, corpo superior e flash) sobre quadrado escuro `#1C1917` com cantos arredondados, no estilo de ícone macOS com sombra suave — gerado por `Scripts/make_icon.swift` e incluído em `AppIcon.icns`.
+- **Continuidade das actualizações e dados**: o identificador interno `pt.citizenprint.app`, as chaves de preferências e o feed Sparkle do repositório `mamfo/CitizenPrint` foram mantidos para que instalações antigas recebam a v2.0.0; na primeira execução, a pasta de dados `~/Library/Application Support/CitizenPrint` (licença, eventos) é migrada automaticamente para `~/Library/Application Support/FotoPrint`. Se a pasta nova já existir, os ficheiros em falta são trazidos e a antiga é limpa.
+- **411 testes automáticos** (7 novos para a migração de dados: mover a pasta antiga, preservar uma licença já existente na pasta nova, juntar ficheiros em falta e não criar nada quando não há pasta antiga).
 
 ## [1.14.0] - 2026-12-18
 

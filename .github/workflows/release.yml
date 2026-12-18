@@ -61,9 +61,9 @@ jobs:
       - name: Verify bundle
         run: |
           set -euo pipefail
-          APP="dist/CitizenPrint.app"
+          APP="dist/FotoPrint.app"
           codesign --verify --deep --strict "$APP"
-          lipo -archs "$APP/Contents/MacOS/CitizenPrint"
+          lipo -archs "$APP/Contents/MacOS/FotoPrint"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Contents/Info.plist"
 
       - name: Package and generate signed appcast
@@ -82,10 +82,10 @@ jobs:
           mkdir -p "$RELEASE_DIR"
 
           # Zip no formato aceite pelo Sparkle (preserva symlinks e permissões)
-          ditto -c -k --keepParent "dist/CitizenPrint.app" "$RELEASE_DIR/CitizenPrint-$VERSION.zip"
+          ditto -c -k --keepParent "dist/FotoPrint.app" "$RELEASE_DIR/FotoPrint-$VERSION.zip"
 
           # Notas de versão em Markdown a partir do CHANGELOG.md
-          python3 Scripts/extract_release_notes.py "$VERSION" CHANGELOG.md "$RELEASE_DIR/CitizenPrint-$VERSION.md"
+          python3 Scripts/extract_release_notes.py "$VERSION" CHANGELOG.md "$RELEASE_DIR/FotoPrint-$VERSION.md"
 
           # appcast.xml com URL de download na release e assinatura EdDSA
           printf '%s\n' "$SPARKLE_ED_PRIVATE_KEY" | vendor/Sparkle-2.11.0/bin/generate_appcast \
@@ -99,7 +99,7 @@ jobs:
           ls -la "$RELEASE_DIR"
           echo "--- appcast.xml ---"
           cat "$RELEASE_DIR/appcast.xml"
-          ZIP_SIZE="$(stat -f%z "$RELEASE_DIR/CitizenPrint-$VERSION.zip")"
+          ZIP_SIZE="$(stat -f%z "$RELEASE_DIR/FotoPrint-$VERSION.zip")"
           echo "zip_size=$ZIP_SIZE" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
@@ -112,15 +112,15 @@ jobs:
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "A release v$VERSION já existe; a actualizar os ficheiros."
             gh release upload "v$VERSION" \
-              "$RELEASE_DIR/CitizenPrint-$VERSION.zip" \
+              "$RELEASE_DIR/FotoPrint-$VERSION.zip" \
               "$RELEASE_DIR/appcast.xml" \
               --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "v$VERSION" \
-              "$RELEASE_DIR/CitizenPrint-$VERSION.zip" \
+              "$RELEASE_DIR/FotoPrint-$VERSION.zip" \
               "$RELEASE_DIR/appcast.xml" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "CitizenPrint $VERSION" \
-              --notes-file "$RELEASE_DIR/CitizenPrint-$VERSION.md"
+              --title "FotoPrint $VERSION" \
+              --notes-file "$RELEASE_DIR/FotoPrint-$VERSION.md"
           fi
           echo "✔ Release publicada: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}"

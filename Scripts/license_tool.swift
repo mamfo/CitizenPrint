@@ -36,7 +36,7 @@ struct LicenseTool {
 
     static func printHelp() {
         print("""
-        Utilitário de licenças do CitizenPrint (Ed25519, bloqueadas ao número de série do Mac)
+        Utilitário de licenças do FotoPrint (Ed25519, bloqueadas ao número de série do Mac)
 
         Uso:
           Scripts/license.sh keygen [--force]

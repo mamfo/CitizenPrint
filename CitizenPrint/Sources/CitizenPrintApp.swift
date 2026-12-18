@@ -16,14 +16,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct CitizenPrintApp: App {
+struct FotoPrintApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel.shared
     @StateObject private var license = LicenseManager.shared
     @StateObject private var updaterHost = UpdaterHost()
 
     var body: some Scene {
-        Window("CitizenPrint", id: "main") {
+        Window("FotoPrint", id: "main") {
             ContentView()
                 .environmentObject(model)
                 .environmentObject(license)

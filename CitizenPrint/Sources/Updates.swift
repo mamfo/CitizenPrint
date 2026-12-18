@@ -271,7 +271,7 @@ struct SettingsView: View {
                 .frame(width: 54, height: 54)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("CitizenPrint")
+                    Text("FotoPrint")
                         .font(.system(size: 17, weight: .bold))
                     Spacer(minLength: 4)
                     BrandLockup(markSize: 17, showSoftware: false)

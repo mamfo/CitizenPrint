@@ -14,7 +14,8 @@ enum LicenseActivationError: LocalizedError {
     }
 }
 
-/// Lê e valida a licença guardada em `~/Library/Application Support/CitizenPrint/licenca.txt`.
+/// Lê e valida a licença guardada em `~/Library/Application Support/FotoPrint/licenca.txt`
+/// (migrando automaticamente a pasta antiga CitizenPrint, se existir).
 /// A licença é um código assinado (Ed25519) bloqueado ao número de série deste Mac.
 @MainActor
 final class LicenseManager: ObservableObject {
@@ -28,6 +29,7 @@ final class LicenseManager: ObservableObject {
     private let storageURL = AppPaths.licenseFileURL
 
     private init() {
+        AppPaths.migrateLegacyDataIfNeeded()
         hardwareSerial = Self.readHardwareSerial()
         loadStoredLicense()
     }

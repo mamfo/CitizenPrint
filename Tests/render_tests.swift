@@ -639,7 +639,7 @@ enum RenderTests {
         check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/IMG_101.jpg")) == nil, "IMG_101.jpg não corresponde (sem prefixos)")
         check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/101.pdf")) == nil, "extensão não suportada é ignorada")
         check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/0.jpg")) == nil, "0.jpg não é um número positivo válido")
-        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/101.gif")) == 101, "formatos suportados pelo CitizenPrint (gif) são aceites")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/101.gif")) == 101, "formatos suportados pelo FotoPrint (gif) são aceites")
 
         let candidates: [URL] = [
             URL(fileURLWithPath: "/fotos/101.jpeg"),
@@ -827,6 +827,34 @@ enum RenderTests {
         check(DemoSheetRenderer.render(items: demoItems, pageIndex: 1, pageCount: 1, eventName: nil) == nil, "folha demo: página fora do intervalo devolve nil")
         let secondPage = DemoSheetRenderer.render(items: [DemoSheetItem(number: 9, image: pRed.preview)], pageIndex: 1, pageCount: 2, eventName: "Festa", dpi: 300)
         check(secondPage != nil, "folha demo: segunda página com o resto das fotografias")
+
+        // 10d. Migração dos dados antigos (CitizenPrint → FotoPrint) ---------------------------
+        section("10d. Migração de dados CitizenPrint → FotoPrint")
+        let legacyA = outputDir.appendingPathComponent("migrar-antigo-a", isDirectory: true)
+        let newA = outputDir.appendingPathComponent("migrar-novo-a", isDirectory: true)
+        try? FileManager.default.createDirectory(at: legacyA, withIntermediateDirectories: true)
+        try? "LICENCA".write(to: legacyA.appendingPathComponent("licenca.txt"), atomically: true, encoding: .utf8)
+        try? "EVENTOS".write(to: legacyA.appendingPathComponent("eventos.json"), atomically: true, encoding: .utf8)
+        AppPaths.migrateLegacyData(from: legacyA, to: newA)
+        check((try? String(contentsOf: newA.appendingPathComponent("licenca.txt"), encoding: .utf8)) == "LICENCA", "migração: licença antiga passa para a pasta FotoPrint")
+        check((try? String(contentsOf: newA.appendingPathComponent("eventos.json"), encoding: .utf8)) == "EVENTOS", "migração: eventos antigos passam para a pasta FotoPrint")
+        check(!FileManager.default.fileExists(atPath: legacyA.path), "migração: pasta antiga CitizenPrint é removida após migrar")
+
+        let legacyB = outputDir.appendingPathComponent("migrar-antigo-b", isDirectory: true)
+        let newB = outputDir.appendingPathComponent("migrar-novo-b", isDirectory: true)
+        try? FileManager.default.createDirectory(at: legacyB, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: newB, withIntermediateDirectories: true)
+        try? "NOVA".write(to: newB.appendingPathComponent("licenca.txt"), atomically: true, encoding: .utf8)
+        try? "ANTIGA".write(to: legacyB.appendingPathComponent("licenca.txt"), atomically: true, encoding: .utf8)
+        try? "EXTRA".write(to: legacyB.appendingPathComponent("extra.txt"), atomically: true, encoding: .utf8)
+        AppPaths.migrateLegacyData(from: legacyB, to: newB)
+        check((try? String(contentsOf: newB.appendingPathComponent("licenca.txt"), encoding: .utf8)) == "NOVA", "migração: licença existente na pasta nova não é substituída pela antiga")
+        check((try? String(contentsOf: newB.appendingPathComponent("extra.txt"), encoding: .utf8)) == "EXTRA", "migração: ficheiros em falta são trazidos da pasta antiga")
+        check(!FileManager.default.fileExists(atPath: legacyB.path), "migração: pasta antiga é limpa mesmo quando a nova já existia")
+        let absentOld = outputDir.appendingPathComponent("migrar-inexistente", isDirectory: true)
+        let absentNew = outputDir.appendingPathComponent("migrar-destino-inexistente", isDirectory: true)
+        AppPaths.migrateLegacyData(from: absentOld, to: absentNew)
+        check(!FileManager.default.fileExists(atPath: absentNew.path), "migração: sem pasta antiga não cria nada")
 
         // 11. Eventos: arquivo, totais e exportação ---------------------------------------------
         section("11. Eventos: contagem de fotografias e exportação")

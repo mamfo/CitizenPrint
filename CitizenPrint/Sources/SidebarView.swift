@@ -95,7 +95,7 @@ struct SidebarView: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(Capsule().fill(Color.primary.opacity(0.05)))
-                .help("CitizenPrint \(AppInfo.version) (build \(AppInfo.build)) · um produto mamfo.net Software")
+                .help("FotoPrint \(AppInfo.version) (build \(AppInfo.build)) · um produto mamfo.net Software")
         }
         .padding(.horizontal, 16)
         .padding(.top, 13)

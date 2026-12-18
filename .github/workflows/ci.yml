@@ -32,9 +32,9 @@ jobs:
       - name: Verify bundle
         run: |
           set -euo pipefail
-          codesign --verify --deep --strict dist/CitizenPrint.app
-          lipo -archs dist/CitizenPrint.app/Contents/MacOS/CitizenPrint
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" dist/CitizenPrint.app/Contents/Info.plist
+          codesign --verify --deep --strict dist/FotoPrint.app
+          lipo -archs dist/FotoPrint.app/Contents/MacOS/FotoPrint
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" dist/FotoPrint.app/Contents/Info.plist
 
       - name: Run tests
         run: ./Tests/run_tests.sh

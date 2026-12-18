@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Compila a app CitizenPrint e cria dist/CitizenPrint.app
+# Compila a app FotoPrint e cria dist/FotoPrint.app
 #
 # Uso: ./build.sh          (universal: Apple Silicon + Intel, se o SDK permitir)
 #      ./build.sh --native (apenas a arquitectura deste Mac, mais rápido)
@@ -12,7 +12,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 ROOT="$(pwd)"
-APP_NAME="CitizenPrint"
+APP_NAME="FotoPrint"
 MIN_MACOS="14.0"
 BUNDLE_ID="${BUNDLE_ID:-pt.citizenprint.app}"
 FEED_URL="${FEED_URL:-https://github.com/mamfo/CitizenPrint/releases/latest/download/appcast.xml}"

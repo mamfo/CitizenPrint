@@ -59,6 +59,7 @@ final class AppModel: ObservableObject {
     private var eventPhotoCache: [String: Photo] = [:]
 
     private init() {
+        AppPaths.migrateLegacyDataIfNeeded()
         loadPreferences()
         eventArchive = eventStore.load()
         if let path = UserDefaults.standard.string(forKey: DefaultsKey.eventFolderPath) {
@@ -400,8 +401,8 @@ final class AppModel: ObservableObject {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return fullSheetMode
-            ? "CitizenPrint-15x20-\(formatter.string(from: Date())).pdf"
-            : "CitizenPrint-10x15-\(formatter.string(from: Date())).pdf"
+            ? "FotoPrint-15x20-\(formatter.string(from: Date())).pdf"
+            : "FotoPrint-10x15-\(formatter.string(from: Date())).pdf"
     }
 
     // MARK: Event (fotografias por número)

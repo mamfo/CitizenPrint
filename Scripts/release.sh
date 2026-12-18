@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Publica uma nova versão do CitizenPrint.
+# Publica uma nova versão do FotoPrint.
 #
 #   1. Actualiza version.env (VERSION + BUILD) e o Info.plist;
 #   2. Faz commit e cria a tag anotada vX.Y.Z;
@@ -63,7 +63,7 @@ else
   git commit -m "Release v$NEW_VERSION"
 fi
 
-git tag -a "v$NEW_VERSION" -m "CitizenPrint $NEW_VERSION (build $NEW_BUILD)"
+git tag -a "v$NEW_VERSION" -m "FotoPrint $NEW_VERSION (build $NEW_BUILD)"
 git push origin "$BRANCH"
 git push origin "v$NEW_VERSION"
 

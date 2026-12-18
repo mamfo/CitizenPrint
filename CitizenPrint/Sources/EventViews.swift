@@ -229,7 +229,7 @@ struct EventMainView: View {
             }
             Text("Modo Evento disponível com licença")
                 .font(.system(size: 22, weight: .bold))
-            Text("O CitizenPrint instala-se e funciona em modo limitado. Com uma licença activa desbloqueia o modo Evento, as fotografias por número, o histórico de impressões e a exportação de totais para CSV ou JSON.")
+            Text("O FotoPrint instala-se e funciona em modo limitado. Com uma licença activa desbloqueia o modo Evento, as fotografias por número, o histórico de impressões e a exportação de totais para CSV ou JSON.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

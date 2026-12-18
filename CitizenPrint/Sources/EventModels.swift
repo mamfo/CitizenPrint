@@ -3,16 +3,63 @@ import Foundation
 // MARK: - Caminhos da app
 
 enum AppPaths {
-    /// Pasta de dados da app: `~/Library/Application Support/CitizenPrint`.
-    static var supportDirectory: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    private static var applicationSupportBase: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Application Support", isDirectory: true)
-        return base.appendingPathComponent("CitizenPrint", isDirectory: true)
+    }
+
+    /// Pasta de dados da app: `~/Library/Application Support/FotoPrint`.
+    static var supportDirectory: URL {
+        applicationSupportBase.appendingPathComponent("FotoPrint", isDirectory: true)
+    }
+
+    /// Pasta antiga (versão CitizenPrint), migrada automaticamente na primeira execução do FotoPrint.
+    static var legacySupportDirectory: URL {
+        applicationSupportBase.appendingPathComponent("CitizenPrint", isDirectory: true)
+    }
+
+    /// Move os dados da versão CitizenPrint (licença, eventos, preferências de ficheiros) para
+    /// a pasta FotoPrint uma única vez. Se a pasta nova já existir, junta apenas o que faltar e
+    /// remove a antiga para não ressuscitar licenças/eventos apagados.
+    static func migrateLegacyDataIfNeeded() {
+        migrateLegacyData(from: legacySupportDirectory, to: supportDirectory)
+    }
+
+    static func migrateLegacyData(from old: URL, to new: URL) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: old.path) else { return }
+        let parent = new.deletingLastPathComponent()
+        try? fm.createDirectory(at: parent, withIntermediateDirectories: true)
+
+        if !fm.fileExists(atPath: new.path) {
+            do {
+                try fm.moveItem(at: old, to: new)
+                return
+            } catch {
+                try? fm.createDirectory(at: new, withIntermediateDirectories: true)
+            }
+        }
+
+        var allMoved = true
+        let items = (try? fm.contentsOfDirectory(at: old, includingPropertiesForKeys: nil)) ?? []
+        for item in items {
+            let destination = new.appendingPathComponent(item.lastPathComponent)
+            if fm.fileExists(atPath: destination.path) { continue }
+            do {
+                try fm.moveItem(at: item, to: destination)
+            } catch {
+                allMoved = false
+            }
+        }
+        if allMoved {
+            try? fm.removeItem(at: old)
+        }
     }
 
     @discardableResult
     static func ensureSupportDirectory() throws -> URL {
+        migrateLegacyDataIfNeeded()
         let dir = supportDirectory
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir

@@ -36,8 +36,8 @@ enum PDFExporter {
 
         var defaultBox = CGRect(x: 0, y: 0, width: PaperMetrics.paperWidthPt, height: PaperMetrics.paperHeightPt)
         let auxiliaryInfo: [CFString: Any] = [
-            kCGPDFContextTitle: "CitizenPrint – fotografias para a Citizen CY-02",
-            kCGPDFContextCreator: "CitizenPrint"
+            kCGPDFContextTitle: "FotoPrint – fotografias para a Citizen CY-02",
+            kCGPDFContextCreator: "FotoPrint"
         ]
         guard let ctx = CGContext(url as CFURL, mediaBox: &defaultBox, auxiliaryInfo as CFDictionary) else {
             throw PDFExportError.cannotCreateFile

@@ -188,7 +188,7 @@ struct WindowConfigurator: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard let window, window !== configuredWindow else { return }
             configuredWindow = window
-            window.title = "CitizenPrint"
+            window.title = "FotoPrint"
             window.tabbingMode = .disallowed
             // Center now and again after AppKit/SwiftUI finishes applying the default or
             // restored frame (the second pass makes sure the final position sticks).
