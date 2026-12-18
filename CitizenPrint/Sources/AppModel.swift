@@ -695,7 +695,7 @@ final class AppModel: ObservableObject {
         }
         let references = numbered.map { DemoPhotoReference(number: $0.number, url: $0.url) }
         let pages = DemoSheetRenderer.paginate(references)
-        let success = PrintController.runDemoSheets(pages: pages, eventName: activeEvent?.name)
+        let success = PrintController.runDemoSheets(pages: pages)
         if success {
             let sheetsText = pages.count == 1 ? "1 folha demo 15×20 cm enviada" : "\(pages.count) folhas demo 15×20 cm enviadas"
             showToast("\(sheetsText) para a impressora (9 miniaturas numeradas por folha, 3×3).")

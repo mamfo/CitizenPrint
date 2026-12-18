@@ -26,10 +26,8 @@ enum DemoSheetRenderer {
     static let pageHeightPt: CGFloat = 6 * 72
 
     static let margin: CGFloat = 20
-    static let headerBaselinePt: CGFloat = 22
-    static let headerDividerYPt: CGFloat = 28
-    static let gridTopPt: CGFloat = 36
-    static let gridBottomMarginPt: CGFloat = 14
+    static let gridTopPt: CGFloat = 20
+    static let gridBottomMarginPt: CGFloat = 18
     static let columnGapPt: CGFloat = 12
     static let rowGapPt: CGFloat = 8
     static let labelAreaPt: CGFloat = 23
@@ -40,7 +38,7 @@ enum DemoSheetRenderer {
         return (itemCount + itemsPerSheet - 1) / itemsPerSheet
     }
 
-    /// Divide os itens em páginas de 8 miniaturas.
+    /// Divide os itens em páginas de 9 miniaturas.
     static func paginate<T>(_ items: [T]) -> [[T]] {
         guard !items.isEmpty else { return [] }
         return stride(from: 0, to: items.count, by: itemsPerSheet).map { start in
@@ -116,21 +114,6 @@ enum DemoSheetRenderer {
         CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
-    private static func truncatedText(_ text: String, fontName: String, size: CGFloat, scale: CGFloat, maxWidthPixels: CGFloat) -> String {
-        let color = color(0x000000)
-        func width(_ string: String) -> CGFloat {
-            lineWidth(makeLine(string, fontName: fontName, size: size, scale: scale, color: color))
-        }
-        guard width(text) > maxWidthPixels else { return text }
-        var candidate = text
-        while candidate.count > 1 {
-            candidate.removeLast()
-            let withEllipsis = candidate + "…"
-            if width(withEllipsis) <= maxWidthPixels { return withEllipsis }
-        }
-        return "…"
-    }
-
     private static func drawLine(_ line: CTLine, x: CGFloat, baselineCG: CGFloat, in ctx: CGContext) {
         ctx.saveGState()
         ctx.textMatrix = .identity
@@ -142,15 +125,13 @@ enum DemoSheetRenderer {
     /// Desenha uma página (até 9 miniaturas) da folha demo.
     /// - Parameters:
     ///   - items: miniaturas da página (máximo 9; as restantes células ficam em branco).
-    ///   - pageIndex: índice 0-based da página.
-    ///   - pageCount: total de páginas (para o cabeçalho «Folha X de N»).
-    ///   - eventName: nome do evento activo, mostrado no cabeçalho (opcional).
+    ///   - pageIndex: índice 0-based da página (validação).
+    ///   - pageCount: total de páginas (validação).
     ///   - dpi: resolução de desenho (600 dpi para impressão na CY-02).
     static func render(
         items: [DemoSheetItem],
         pageIndex: Int,
         pageCount: Int,
-        eventName: String?,
         dpi: CGFloat = PaperMetrics.printDPI
     ) -> CGImage? {
         guard pageCount > 0, pageIndex >= 0, pageIndex < pageCount else { return nil }
@@ -168,41 +149,18 @@ enum DemoSheetRenderer {
 
         let pageH = CGFloat(pixelH)
         let white = color(0xFFFFFF)
-        let navy = color(0x0B2E6B)
-        let muted = color(0x5C6B85)
-        let divider = color(0xD7E0F0)
         let border = color(0xB9C7E0, 0.9)
         let pill = color(0x0B3FC0)
 
         func rectTL(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
             CGRect(x: x * scale, y: pageH - (y + h) * scale, width: w * scale, height: h * scale)
         }
-        func baselineCG(fromTop y: CGFloat) -> CGFloat {
-            pageH - y * scale
-        }
 
         // Fundo branco (papel fotográfico)
         ctx.setFillColor(white)
         ctx.fill(CGRect(x: 0, y: 0, width: pixelW, height: pixelH))
 
-        // Cabeçalho: nome do evento / folha demo à esquerda, «Folha X de N» à direita
-        let namePart = eventName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let leftText = namePart.isEmpty ? "FOLHA DEMO" : "FOLHA DEMO · \(namePart)"
-        let maxLeftWidth = (pageWidthPt - margin * 2 - 74) * scale
-        let leftFitted = truncatedText(leftText, fontName: "HelveticaNeue-Bold", size: 10.5, scale: scale, maxWidthPixels: maxLeftWidth)
-        let leftLine = makeLine(leftFitted, fontName: "HelveticaNeue-Bold", size: 10.5, scale: scale, color: navy)
-        drawLine(leftLine, x: margin * scale, baselineCG: baselineCG(fromTop: headerBaselinePt), in: ctx)
-
-        let rightText = "Folha \(pageIndex + 1) de \(pageCount)"
-        let rightLine = makeLine(rightText, fontName: "HelveticaNeue-Medium", size: 9.5, scale: scale, color: muted)
-        let rightX = (pageWidthPt - margin) * scale - lineWidth(rightLine)
-        drawLine(rightLine, x: rightX, baselineCG: baselineCG(fromTop: headerBaselinePt), in: ctx)
-
-        // Linha fina por baixo do cabeçalho
-        ctx.setFillColor(divider)
-        ctx.fill(rectTL(margin, headerDividerYPt, pageWidthPt - margin * 2, 0.7))
-
-        // 9 miniaturas: 3 colunas × 3 linhas
+        // 9 miniaturas: 3 colunas × 3 linhas (sem cabeçalho na página)
         for index in 0..<itemsPerSheet where index < items.count {
             let item = items[index]
             let area = imageAreaRect(forIndex: index)

@@ -101,12 +101,10 @@ final class PrintPagesView: NSView {
 /// 8 numbered thumbnails per page (2×4). Images are loaded lazily per page and cached.
 final class DemoSheetPagesView: NSView {
     private let pages: [[DemoPhotoReference]]
-    private let eventName: String?
     private var pageCache: [Int: [DemoSheetItem]] = [:]
 
-    init(pages: [[DemoPhotoReference]], eventName: String?, frame: NSRect) {
+    init(pages: [[DemoPhotoReference]], frame: NSRect) {
         self.pages = pages
-        self.eventName = eventName
         super.init(frame: frame)
     }
 
@@ -145,7 +143,6 @@ final class DemoSheetPagesView: NSView {
             items: pageItems,
             pageIndex: pageNumber - 1,
             pageCount: pages.count,
-            eventName: eventName,
             dpi: PaperMetrics.printDPI
         ) else { return }
         context.saveGState()
@@ -521,14 +518,13 @@ enum PrintController {
     /// 9 numbered thumbnails (3×3) on the `(6x8)` paper, borderless. Demo sheets are not
     /// counted as printed photos.
     @discardableResult
-    static func runDemoSheets(pages: [[DemoPhotoReference]], eventName: String?) -> Bool {
+    static func runDemoSheets(pages: [[DemoPhotoReference]]) -> Bool {
         guard !pages.isEmpty else { return false }
         let info = makePrintInfo(kind: .photos15x20, orientation: .landscape)
         let cyFormat = activeCitizenFormat(kind: .photos15x20, orientation: .landscape, info: info)
         let paperName = cyFormat?.paperDisplayName ?? "6×8″ (20×15 cm)"
         let view = DemoSheetPagesView(
             pages: pages,
-            eventName: eventName,
             frame: NSRect(origin: .zero, size: info.paperSize)
         )
         let operation = NSPrintOperation(view: view, printInfo: info)

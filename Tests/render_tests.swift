@@ -764,7 +764,8 @@ enum RenderTests {
         let cell3 = DemoSheetRenderer.cellRect(forIndex: 3)
         let cell6 = DemoSheetRenderer.cellRect(forIndex: 6)
         let cell8 = DemoSheetRenderer.cellRect(forIndex: 8)
-        check(cell0.width > 0 && cell0.height > 0 && cell8.maxX <= 576 - 20 + 0.01 && cell8.maxY <= 432 - 14 + 0.01, "folha demo: células dentro das margens")
+        check(cell0.width > 0 && cell0.height > 0 && cell8.maxX <= 576 - 20 + 0.01 && cell8.maxY <= 432 - 18 + 0.01, "folha demo: células dentro das margens")
+        check(abs(cell0.minY - 20) < 0.01 && abs(cell0.minX - 20) < 0.01, "folha demo: sem cabeçalho — a grelha começa na margem superior (20 pt)")
         check(cell0.midX < cell2.midX && abs(cell0.midY - cell2.midY) < 0.01, "folha demo: 3 colunas na mesma linha")
         check(cell3.minY > cell0.minY && cell6.minY > cell3.minY && abs(cell8.midY - cell6.midY) < 0.01, "folha demo: 3 linhas (9 células no total)")
         check(cell0.maxX < cell2.minX && cell2.maxX >= 576 - 20 - 0.01 && cell2.maxX <= 576 - 20 + 0.01, "folha demo: grelha 3×3 preenche a largura")
@@ -786,7 +787,7 @@ enum RenderTests {
             DemoSheetItem(number: 56, image: pOrange.preview),
             DemoSheetItem(number: 67, image: pRed.preview)
         ]
-        let demoImage = DemoSheetRenderer.render(items: demoItems, pageIndex: 0, pageCount: 1, eventName: "Festa de Natal", dpi: 600)
+        let demoImage = DemoSheetRenderer.render(items: demoItems, pageIndex: 0, pageCount: 1, dpi: 600)
         check(demoImage != nil, "folha demo: renderiza a página")
         if let demoImage = demoImage {
             check(demoImage.width == 4800 && demoImage.height == 3600, "folha demo: 600 dpi → 4800×3600 px horizontal (obtido \(demoImage.width)×\(demoImage.height))")
@@ -812,7 +813,7 @@ enum RenderTests {
             check(pillChecks == 9, "folha demo: 9 etiquetas com o número da foto (obtido \(pillChecks)/9)")
         }
         let shortDemo = DemoSheetRenderer.render(
-            items: Array(demoItems.prefix(3)), pageIndex: 0, pageCount: 2, eventName: nil, dpi: 300
+            items: Array(demoItems.prefix(3)), pageIndex: 0, pageCount: 2, dpi: 300
         )
         check(shortDemo != nil && shortDemo!.width == 2400 && shortDemo!.height == 1800, "folha demo: 300 dpi → 2400×1800 px horizontal")
         if let shortDemo = shortDemo {
@@ -824,8 +825,8 @@ enum RenderTests {
             let p4 = pixel(shortDemo, Int((emptyArea.midX * scale).rounded()), Int((emptyArea.midY * scale).rounded()))
             check(isWhite(p4), "folha demo: células sem fotografia ficam em branco")
         }
-        check(DemoSheetRenderer.render(items: demoItems, pageIndex: 1, pageCount: 1, eventName: nil) == nil, "folha demo: página fora do intervalo devolve nil")
-        let secondPage = DemoSheetRenderer.render(items: [DemoSheetItem(number: 9, image: pRed.preview)], pageIndex: 1, pageCount: 2, eventName: "Festa", dpi: 300)
+        check(DemoSheetRenderer.render(items: demoItems, pageIndex: 1, pageCount: 1) == nil, "folha demo: página fora do intervalo devolve nil")
+        let secondPage = DemoSheetRenderer.render(items: [DemoSheetItem(number: 9, image: pRed.preview)], pageIndex: 1, pageCount: 2, dpi: 300)
         check(secondPage != nil, "folha demo: segunda página com o resto das fotografias")
 
         // 10d. Migração dos dados antigos (CitizenPrint → FotoPrint) ---------------------------

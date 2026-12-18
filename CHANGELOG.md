@@ -1,5 +1,11 @@
 # Novidades do FotoPrint
 
+## [2.0.2] - 2026-12-18
+
+- **Folha das miniaturas sem cabeçalho**: removido o cabeçalho `FOLHA DEMO · <evento>` / `Folha X de N` e a linha divisória; as 9 miniaturas (3×3) passam a aproveitar a página inteira, começando a 20 pt da margem superior, com miniaturas maiores.
+- Mantida a página horizontal 15×20 cm (8×6″), as etiquetas azuis com o número da foto e a paginação de 9 em 9.
+- **412 testes automáticos** (1 novo: a grelha começa na margem superior, sem espaço de cabeçalho).
+
 ## [2.0.1] - 2026-12-18
 
 - **Renomeação automática da pasta da app em instalações antigas**: quando o Sparkle actualiza uma instalação que estava em `/Applications/CitizenPrint.app`, mantinha o nome antigo do ficheiro no Finder. Agora, ao arrancar, a FotoPrint detecta a pasta `CitizenPrint.app` em `/Applications` (ou `~/Applications`), renomeia-a para **`FotoPrint.app`**, relança a nova instância e termina a antiga; as actualizações seguintes já ficam em `FotoPrint.app`.
