@@ -2,14 +2,29 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum WorkspaceMode: String {
+    case photos
+    case event
+}
+
 enum AppAlert: Identifiable {
     case error(title: String, message: String)
     case pdfExported(url: URL, pagesDescription: String)
+    case licenseRequired(message: String)
+    case confirmEventPrint(count: Int)
+    case confirmFinishEvent(name: String, totalPhotos: Int)
+    case confirmClearEventHistory(eventName: String)
+    case eventExported(url: URL, eventName: String, totalPhotos: Int)
 
     var id: String {
         switch self {
         case .error(let title, let message): return "error|\(title)|\(message)"
         case .pdfExported(let url, _): return "pdf|\(url.path)"
+        case .licenseRequired(let message): return "license|\(message)"
+        case .confirmEventPrint(let count): return "confirmPrint|\(count)"
+        case .confirmFinishEvent(let name, let totalPhotos): return "confirmFinish|\(name)|\(totalPhotos)"
+        case .confirmClearEventHistory(let name): return "clearHistory|\(name)"
+        case .eventExported(let url, _, _): return "eventExported|\(url.path)"
         }
     }
 }
@@ -22,22 +37,43 @@ final class AppModel: ObservableObject {
 
     @Published var photos: [Photo] = []
     @Published var layoutMode: LayoutMode = .sideBySide { didSet { savePreferences() } }
+    @Published var workspaceMode: WorkspaceMode = .photos { didSet { savePreferences() } }
     @Published private(set) var pendingImports: Int = 0
     @Published private(set) var isExporting: Bool = false
     @Published var alert: AppAlert?
     @Published var toastMessage: String?
 
+    // Evento / fotografias por número
+    @Published private(set) var eventArchive = EventArchive()
+    @Published private(set) var eventFolderURL: URL?
+    @Published var eventNumbersText: String = ""
+    @Published private(set) var eventEntries: [EventNumberEntry] = []
+
     private var toastTask: Task<Void, Never>?
     private var importQueue: Task<Void, Never>?
+    private let eventStore = EventStore()
+    private var eventLoadTask: Task<Void, Never>?
+    private var eventLoadGeneration: Int = 0
+    private var eventPhotoCache: [String: Photo] = [:]
 
     private init() {
         loadPreferences()
+        eventArchive = eventStore.load()
+        if let path = UserDefaults.standard.string(forKey: DefaultsKey.eventFolderPath) {
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue {
+                eventFolderURL = URL(fileURLWithPath: path, isDirectory: true)
+            }
+        }
+        refreshEventSelection()
     }
 
     // MARK: Preferences
 
     private enum DefaultsKey {
         static let layoutMode = "CitizenPrint.layoutMode"
+        static let workspaceMode = "CitizenPrint.workspaceMode"
+        static let eventFolderPath = "CitizenPrint.eventFolderPath"
     }
 
     private var isLoadingPreferences = false
@@ -51,12 +87,16 @@ final class AppModel: ObservableObject {
         if let raw = defaults.string(forKey: DefaultsKey.layoutMode), let mode = LayoutMode(rawValue: raw) {
             layoutMode = mode
         }
+        if let raw = defaults.string(forKey: DefaultsKey.workspaceMode), let mode = WorkspaceMode(rawValue: raw) {
+            workspaceMode = mode
+        }
     }
 
     private func savePreferences() {
         guard !isLoadingPreferences else { return }
         let defaults = UserDefaults.standard
         defaults.set(layoutMode.rawValue, forKey: DefaultsKey.layoutMode)
+        defaults.set(workspaceMode.rawValue, forKey: DefaultsKey.workspaceMode)
     }
 
     // MARK: Derived values
@@ -113,6 +153,25 @@ final class AppModel: ObservableObject {
         isFullSheetMode
             ? "Guarda uma página PDF por folha 15×20 cm, pronta a imprimir ou arquivar (⇧⌘E)"
             : "Guarda uma página PDF 4×6″ (10×15 cm) por fotografia, pronta a imprimir ou arquivar (⇧⌘E)"
+    }
+
+    // MARK: Event derived values
+
+    var activeEvent: EventRecord? { eventArchive.activeEvent }
+    var finishedEvents: [EventRecord] { eventArchive.finishedEvents }
+    var eventFoundPhotos: [Photo] { eventEntries.compactMap(\.photo) }
+    var eventFoundNumbers: [Int] { eventEntries.compactMap { $0.photo != nil ? $0.number : nil } }
+    var eventMissingNumbers: [Int] { eventEntries.filter { $0.url == nil || $0.failed }.map(\.number) }
+    var eventHasPendingPhotos: Bool { eventEntries.contains { $0.url != nil && $0.photo == nil && !$0.failed } }
+    var eventSelectedCount: Int { eventFoundPhotos.count }
+    var eventRequestedCount: Int { eventEntries.count }
+    var eventPrintButtonTitle: String {
+        let count = eventSelectedCount
+        if count == 0 { return "Imprimir" }
+        return count == 1 ? "Imprimir 1 foto" : "Imprimir \(count) fotos"
+    }
+    var eventPrintsNewestFirst: [EventPrintRecord] {
+        Array((activeEvent?.prints ?? []).reversed())
     }
 
     // MARK: Adding photos
@@ -249,8 +308,19 @@ final class AppModel: ObservableObject {
 
     // MARK: Printing
 
+    func printCurrentJob() {
+        switch workspaceMode {
+        case .photos: printSheets()
+        case .event: requestEventPrint()
+        }
+    }
+
     func printSheets() {
         guard !photos.isEmpty else { return }
+        guard LicensePolicy.allowsPrinting(photoCount: photos.count, licensed: LicenseManager.shared.isLicensed) else {
+            showLicenseRequired("O modo limitado permite imprimir até \(LicensePolicy.maxUnlicensedPhotosPerJob) fotografias por trabalho. Ative a licença nas Definições para imprimir sem limite.")
+            return
+        }
         let currentSheets = sheets
         let pagesCount = PrintPageBuilder.pages(from: currentSheets).count
         let success = PrintController.run(sheets: currentSheets)
@@ -270,8 +340,15 @@ final class AppModel: ObservableObject {
     // MARK: PDF export
 
     func exportPDF() {
-        guard !photos.isEmpty, !isExporting else { return }
-        let pagesToExport = printPages
+        guard LicenseManager.shared.isLicensed else {
+            showLicenseRequired("A exportação PDF está disponível apenas com uma licença activa. Ative a licença nas Definições (⌘,).")
+            return
+        }
+        guard !isExporting else { return }
+        let sourcePhotos = workspaceMode == .event ? eventFoundPhotos : photos
+        guard !sourcePhotos.isEmpty else { return }
+        let sourceSheets = SheetBuilder.sheets(photos: sourcePhotos, mode: layoutMode, duplicateLast: true)
+        let pagesToExport = PrintPageBuilder.pages(from: sourceSheets)
         guard !pagesToExport.isEmpty else { return }
         let fullSheetMode = isFullSheetMode
 
@@ -316,6 +393,272 @@ final class AppModel: ObservableObject {
             : "CitizenPrint-10x15-\(formatter.string(from: Date())).pdf"
     }
 
+    // MARK: Event (fotografias por número)
+
+    func chooseEventFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "Escolher pasta das fotografias"
+        panel.message = "Escolha a pasta com as fotografias numeradas (ex.: 101.jpg, 102.jpg)."
+        panel.prompt = "Selecionar"
+        panel.allowedContentTypes = [.folder]
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            setEventFolder(url)
+        }
+    }
+
+    func setEventFolder(_ url: URL?) {
+        eventFolderURL = url
+        if let url {
+            UserDefaults.standard.set(url.path, forKey: DefaultsKey.eventFolderPath)
+        } else {
+            UserDefaults.standard.removeObject(forKey: DefaultsKey.eventFolderPath)
+        }
+        eventPhotoCache.removeAll()
+        refreshEventSelection()
+    }
+
+    func updateEventNumbersText(_ text: String) {
+        guard text != eventNumbersText else { return }
+        eventNumbersText = text
+        refreshEventSelection()
+    }
+
+    /// Relê os números e a pasta, actualiza a grelha e carrega as miniaturas em segundo plano.
+    private func refreshEventSelection() {
+        eventLoadTask?.cancel()
+        eventLoadGeneration += 1
+        let generation = eventLoadGeneration
+        let numbers = PhotoNumbering.parseNumbers(eventNumbersText)
+
+        guard let folder = eventFolderURL else {
+            eventEntries = numbers.map { EventNumberEntry(number: $0, url: nil, photo: nil) }
+            return
+        }
+
+        let urls = PhotoNumbering.resolve(numbers: numbers, inFolder: folder)
+        var entries: [EventNumberEntry] = []
+        var pending: [(number: Int, url: URL)] = []
+        for number in numbers {
+            if let url = urls[number] {
+                if let cached = eventPhotoCache[url.standardizedFileURL.path] {
+                    entries.append(EventNumberEntry(number: number, url: url, photo: cached))
+                } else {
+                    entries.append(EventNumberEntry(number: number, url: url, photo: nil))
+                    pending.append((number: number, url: url))
+                }
+            } else {
+                entries.append(EventNumberEntry(number: number, url: nil, photo: nil))
+            }
+        }
+        eventEntries = entries
+        guard !pending.isEmpty else { return }
+
+        let itemsToLoad = pending
+        eventLoadTask = Task { [weak self] in
+            let loaded: [(number: Int, url: URL, photo: Photo?)] = await Task.detached(priority: .userInitiated) {
+                itemsToLoad.map { item in
+                    (number: item.number, url: item.url, photo: PhotoLoader.makePhoto(url: item.url))
+                }
+            }.value
+            guard !Task.isCancelled, let self, generation == self.eventLoadGeneration else { return }
+            var updated = self.eventEntries
+            for item in loaded {
+                guard let index = updated.firstIndex(where: { $0.number == item.number }) else { continue }
+                updated[index].photo = item.photo
+                updated[index].failed = (item.photo == nil)
+                if let photo = item.photo {
+                    self.eventPhotoCache[item.url.standardizedFileURL.path] = photo
+                }
+            }
+            self.eventEntries = updated
+        }
+    }
+
+    func startEvent(named name: String) {
+        guard LicenseManager.shared.isLicensed else {
+            showLicenseRequired("O modo Evento está disponível apenas com uma licença activa. Ative a licença nas Definições (⌘,).")
+            return
+        }
+        let previous = eventArchive
+        var updated = eventArchive
+        do {
+            let event = try updated.startEvent(name: name)
+            do {
+                try eventStore.save(updated)
+            } catch {
+                eventArchive = previous
+                alert = .error(title: "Não foi possível guardar o evento", message: error.localizedDescription)
+                return
+            }
+            eventArchive = updated
+            showToast("Evento «\(event.name)» iniciado.")
+        } catch let error as EventArchiveError {
+            alert = .error(title: "Não foi possível iniciar o evento", message: error.localizedDescription)
+        } catch {
+            alert = .error(title: "Não foi possível iniciar o evento", message: error.localizedDescription)
+        }
+    }
+
+    func requestFinishEvent() {
+        guard let event = activeEvent else { return }
+        alert = .confirmFinishEvent(name: event.name, totalPhotos: event.totalPhotos)
+    }
+
+    /// Abre o painel para guardar os totais do evento e termina-o depois de gravar o ficheiro.
+    func confirmFinishEventExport() {
+        guard let active = activeEvent else { return }
+        let endDate = Date()
+        let finished = active.finished(at: endDate)
+
+        let panel = NSSavePanel()
+        panel.title = "Exportar totais do evento"
+        panel.prompt = "Exportar e terminar"
+        panel.message = "Escolha onde guardar os totais do evento «\(active.name)»."
+        panel.canCreateDirectories = true
+        var format: EventExportFormat = .csv
+        let contentType: (EventExportFormat) -> UTType = { format in
+            format == .csv ? .commaSeparatedText : .json
+        }
+        panel.allowedContentTypes = [contentType(format)]
+        panel.nameFieldStringValue = EventExporter.suggestedFileName(for: finished, format: format)
+
+        let accessory = EventExportAccessory(initialFormat: format)
+        accessory.onChange = { newFormat in
+            format = newFormat
+            panel.allowedContentTypes = [contentType(newFormat)]
+            let stem = (panel.nameFieldStringValue as NSString).deletingPathExtension
+            panel.nameFieldStringValue = "\(stem).\(newFormat.fileExtension)"
+        }
+        panel.accessoryView = accessory.view
+
+        guard panel.runModal() == .OK, var url = panel.url else { return }
+        if url.pathExtension.lowercased() != format.fileExtension {
+            url = url.deletingPathExtension().appendingPathExtension(format.fileExtension)
+        }
+
+        do {
+            let data = try EventExporter.data(for: finished, format: format)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            alert = .error(title: "Não foi possível exportar os totais", message: error.localizedDescription)
+            return
+        }
+
+        let previous = eventArchive
+        var updated = eventArchive
+        do {
+            _ = try updated.finishActiveEvent(at: endDate)
+        } catch {
+            alert = .error(title: "Não foi possível terminar o evento", message: error.localizedDescription)
+            return
+        }
+        do {
+            try eventStore.save(updated)
+        } catch {
+            eventArchive = previous
+            alert = .error(title: "Não foi possível guardar o evento", message: error.localizedDescription)
+            return
+        }
+        eventArchive = updated
+        eventNumbersText = ""
+        refreshEventSelection()
+        alert = .eventExported(url: url, eventName: finished.name, totalPhotos: finished.totalPhotos)
+    }
+
+    func requestEventPrint() {
+        guard LicenseManager.shared.isLicensed else {
+            showLicenseRequired("O modo Evento está disponível apenas com uma licença activa. Ative a licença nas Definições (⌘,).")
+            return
+        }
+        guard activeEvent != nil else {
+            alert = .error(title: "Sem evento activo", message: "Inicie um evento na barra lateral antes de imprimir para que as fotografias fiquem registadas.")
+            return
+        }
+        guard !eventHasPendingPhotos else { return }
+        let foundCount = eventSelectedCount
+        guard foundCount > 0 else {
+            alert = .error(title: "Sem fotografias para imprimir", message: "Escolha a pasta das fotografias e introduza números que existam nessa pasta.")
+            return
+        }
+        alert = .confirmEventPrint(count: foundCount)
+    }
+
+    func confirmEventPrint() {
+        let photosToPrint = eventFoundPhotos
+        let numbers = eventFoundNumbers
+        guard !photosToPrint.isEmpty, let event = activeEvent else { return }
+        let currentSheets = SheetBuilder.sheets(photos: photosToPrint, mode: layoutMode, duplicateLast: true)
+        let success = PrintController.run(sheets: currentSheets)
+        guard success else { return }
+
+        let previous = eventArchive
+        var updated = eventArchive
+        do {
+            _ = try updated.appendPrint(numbers: numbers)
+        } catch {
+            alert = .error(title: "Não foi possível registar a impressão", message: error.localizedDescription)
+            return
+        }
+        do {
+            try eventStore.save(updated)
+        } catch {
+            eventArchive = previous
+            alert = .error(title: "Não foi possível guardar o evento", message: error.localizedDescription)
+            return
+        }
+        eventArchive = updated
+        eventNumbersText = ""
+        refreshEventSelection()
+        showToast(numbers.count == 1
+                  ? "1 foto registada no evento «\(event.name)»."
+                  : "\(numbers.count) fotos registadas no evento «\(event.name)».")
+    }
+
+    func refillEventNumbers(from print: EventPrintRecord) {
+        updateEventNumbersText(print.numbers.map(String.init).joined(separator: "\n"))
+    }
+
+    func deleteEventPrint(id: UUID) {
+        let previous = eventArchive
+        var updated = eventArchive
+        guard updated.deletePrint(id: id) else { return }
+        do {
+            try eventStore.save(updated)
+        } catch {
+            eventArchive = previous
+            alert = .error(title: "Não foi possível guardar o evento", message: error.localizedDescription)
+            return
+        }
+        eventArchive = updated
+    }
+
+    func requestClearEventHistory() {
+        guard let event = activeEvent, !event.prints.isEmpty else { return }
+        alert = .confirmClearEventHistory(eventName: event.name)
+    }
+
+    func clearEventHistory() {
+        let previous = eventArchive
+        var updated = eventArchive
+        guard updated.clearActivePrints() else { return }
+        do {
+            try eventStore.save(updated)
+        } catch {
+            eventArchive = previous
+            alert = .error(title: "Não foi possível guardar o evento", message: error.localizedDescription)
+            return
+        }
+        eventArchive = updated
+        showToast("Registos do evento eliminados.")
+    }
+
+    private func showLicenseRequired(_ message: String) {
+        alert = .licenseRequired(message: message)
+    }
+
     // MARK: Toast
 
     func showToast(_ message: String) {
@@ -330,5 +673,38 @@ final class AppModel: ObservableObject {
                 self?.toastMessage = nil
             }
         }
+    }
+}
+
+/// Acessório do painel de gravação do evento: escolhe entre CSV e JSON e actualiza
+/// a extensão do nome do ficheiro.
+final class EventExportAccessory: NSObject {
+    let view: NSView
+    private let popup: NSPopUpButton
+    var onChange: ((EventExportFormat) -> Void)?
+
+    init(initialFormat: EventExportFormat) {
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 40))
+        let label = NSTextField(labelWithString: "Formato:")
+        label.font = .systemFont(ofSize: 12)
+        label.frame = NSRect(x: 0, y: 12, width: 58, height: 18)
+        let popup = NSPopUpButton(frame: NSRect(x: 62, y: 7, width: 248, height: 26), pullsDown: false)
+        popup.addItems(withTitles: EventExportFormat.allCases.map(\.title))
+        if let index = EventExportFormat.allCases.firstIndex(of: initialFormat) {
+            popup.selectItem(at: index)
+        }
+        container.addSubview(label)
+        container.addSubview(popup)
+        self.view = container
+        self.popup = popup
+        super.init()
+        popup.target = self
+        popup.action = #selector(formatChanged)
+    }
+
+    @objc private func formatChanged() {
+        let index = popup.indexOfSelectedItem
+        guard index >= 0, index < EventExportFormat.allCases.count else { return }
+        onChange?(EventExportFormat.allCases[index])
     }
 }

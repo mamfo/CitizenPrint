@@ -19,26 +19,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct CitizenPrintApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel.shared
-
-    /// Sparkle: verifica, descarrega e instala actualizações a partir do feed configurado
-    /// em SUFeedURL (releases do GitHub). O comportamento por omissão vem do Info.plist.
-    private let updaterController: SPUStandardUpdaterController
-
-    init() {
-        updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
-    }
+    @StateObject private var license = LicenseManager.shared
+    @StateObject private var updaterHost = UpdaterHost()
 
     var body: some Scene {
         Window("CitizenPrint", id: "main") {
             ContentView()
                 .environmentObject(model)
+                .environmentObject(license)
                 .tint(Color.brand)
         }
         .defaultSize(width: 1220, height: 800)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(after: .appInfo) {
-                CheckForUpdatesView(updater: updaterController.updater)
+                CheckForUpdatesView(host: updaterHost)
             }
             CommandGroup(replacing: .newItem) {
                 Button("Adicionar Fotografias…") {
@@ -48,16 +43,19 @@ struct CitizenPrintApp: App {
             }
             CommandGroup(replacing: .printItem) {
                 Button("Imprimir…") {
-                    model.printSheets()
+                    model.printCurrentJob()
                 }
                 .keyboardShortcut("p", modifiers: .command)
-                .disabled(model.photos.isEmpty)
+                .disabled(model.workspaceMode == .photos && model.photos.isEmpty)
 
                 Button("Exportar PDF…") {
                     model.exportPDF()
                 }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
-                .disabled(model.photos.isEmpty || model.isExporting)
+                .disabled(
+                    (model.workspaceMode == .photos ? model.photos.isEmpty : model.eventSelectedCount == 0)
+                    || model.isExporting
+                )
             }
             CommandGroup(after: .toolbar) {
                 Divider()
@@ -81,7 +79,8 @@ struct CitizenPrintApp: App {
         }
 
         Settings {
-            UpdateSettingsView(updater: updaterController.updater)
+            SettingsView(host: updaterHost)
+                .environmentObject(license)
         }
     }
 }

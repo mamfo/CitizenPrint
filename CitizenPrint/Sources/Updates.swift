@@ -19,32 +19,92 @@ enum AppInfo {
     static let feedURL = URL(string: "https://github.com/mamfo/CitizenPrint/releases/latest/download/appcast.xml")!
 }
 
-/// Estado do item de menu "Verificar Actualizações…": fica desactivado enquanto o Sparkle
-/// está ocupado (a verificar, a descarregar ou a instalar).
-final class CheckForUpdatesViewModel: ObservableObject {
-    @Published var canCheckForUpdates = false
+// MARK: - Sparkle condicionado à licença
 
-    init(updater: SPUUpdater) {
+/// O Sparkle só recebe o feed de actualizações quando existe uma licença activa.
+final class LicenseAwareUpdaterDelegate: NSObject, SPUUpdaterDelegate {
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        LicenseGate.shared.isActive ? AppInfo.feedURL.absoluteString : nil
+    }
+}
+
+/// Gere o updater do Sparkle: só o inicia quando a licença está activa.
+/// Sem licença, o updater nunca é iniciado e as verificações ficam desactivadas.
+@MainActor
+final class UpdaterHost: ObservableObject {
+    @Published private(set) var isStarted = false
+    @Published private(set) var isAvailable = false
+    @Published private(set) var canCheckForUpdates = false
+
+    private var controller: SPUStandardUpdaterController?
+    private let delegate = LicenseAwareUpdaterDelegate()
+    private var cancellables = Set<AnyCancellable>()
+    private var savedAutomaticallyChecks: Bool?
+
+    init() {
+        LicenseManager.shared.$status
+            .receive(on: RunLoop.main)
+            .sink { [weak self] status in
+                self?.licenseStatusChanged(status)
+            }
+            .store(in: &cancellables)
+        if LicenseManager.shared.isLicensed {
+            licenseStatusChanged(LicenseManager.shared.status)
+        }
+    }
+
+    /// O updater só é exposto à interface enquanto a licença estiver activa.
+    var updater: SPUUpdater? {
+        isAvailable ? controller?.updater : nil
+    }
+
+    private func startIfNeeded() {
+        guard controller == nil else { return }
+        let controller = SPUStandardUpdaterController(
+            startingUpdater: false,
+            updaterDelegate: delegate,
+            userDriverDelegate: nil
+        )
+        self.controller = controller
+        controller.startUpdater()
+        isStarted = true
+        let updater = controller.updater
         updater.publisher(for: \.canCheckForUpdates)
             .receive(on: RunLoop.main)
-            .assign(to: &$canCheckForUpdates)
+            .sink { [weak self] value in self?.canCheckForUpdates = value }
+            .store(in: &cancellables)
+    }
+
+    private func licenseStatusChanged(_ status: LicenseStatus) {
+        if status.isActive {
+            startIfNeeded()
+            if let saved = savedAutomaticallyChecks, let updater = controller?.updater {
+                updater.automaticallyChecksForUpdates = saved
+                savedAutomaticallyChecks = nil
+            }
+            isAvailable = true
+        } else {
+            if let updater = controller?.updater {
+                if savedAutomaticallyChecks == nil {
+                    savedAutomaticallyChecks = updater.automaticallyChecksForUpdates
+                }
+                updater.automaticallyChecksForUpdates = false
+                updater.automaticallyDownloadsUpdates = false
+            }
+            isAvailable = false
+            canCheckForUpdates = false
+        }
     }
 }
 
 struct CheckForUpdatesView: View {
-    @ObservedObject private var viewModel: CheckForUpdatesViewModel
-    private let updater: SPUUpdater
-
-    init(updater: SPUUpdater) {
-        self.updater = updater
-        _viewModel = ObservedObject(wrappedValue: CheckForUpdatesViewModel(updater: updater))
-    }
+    @ObservedObject var host: UpdaterHost
 
     var body: some View {
         Button("Verificar Actualizações…") {
-            updater.checkForUpdates()
+            host.updater?.checkForUpdates()
         }
-        .disabled(!viewModel.canCheckForUpdates)
+        .disabled(!host.isAvailable || !host.canCheckForUpdates)
     }
 }
 
@@ -87,46 +147,20 @@ final class UpdaterSettingsModel: ObservableObject {
     }
 }
 
-/// Janela de Definições (⌘,): controla as actualizações automáticas do Sparkle.
-/// As propriedades do updater são guardadas pelo próprio Sparkle em NSUserDefaults.
-struct UpdateSettingsView: View {
+/// Controlos de actualização (só apresentados com licença activa).
+struct UpdaterControls: View {
+    @ObservedObject var host: UpdaterHost
     private let updater: SPUUpdater
     @StateObject private var model: UpdaterSettingsModel
 
-    init(updater: SPUUpdater) {
+    init(host: UpdaterHost, updater: SPUUpdater) {
+        self.host = host
         self.updater = updater
         _model = StateObject(wrappedValue: UpdaterSettingsModel(updater: updater))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 54, height: 54)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("CitizenPrint")
-                            .font(.system(size: 17, weight: .bold))
-                        Spacer(minLength: 4)
-                        BrandLockup(markSize: 17, showSoftware: false)
-                    }
-                    Text("Versão \(AppInfo.version) (build \(AppInfo.build))")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Text("Fotos 10×15 cm e 15×20 cm para a Citizen CY-02.")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Divider()
-
-            Text("ACTUALIZAÇÕES AUTOMÁTICAS")
-                .font(.system(size: 10.5, weight: .bold))
-                .tracking(0.8)
-                .foregroundStyle(.tertiary)
-
+        VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle("Verificar actualizações automaticamente", isOn: Binding(
                     get: { model.automaticallyChecksForUpdates },
@@ -153,38 +187,14 @@ struct UpdateSettingsView: View {
             .font(.system(size: 12.5))
 
             HStack(spacing: 12) {
-                CheckForUpdatesView(updater: updater)
+                CheckForUpdatesView(host: host)
                 Spacer()
-                Link("Página do projecto", destination: AppInfo.projectURL)
-                    .font(.system(size: 12, weight: .medium))
             }
 
             Text(lastCheckText)
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
-
-            Divider()
-
-            HStack(alignment: .top, spacing: 7) {
-                Image(systemName: "checkmark.shield")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Color.brand)
-                    .padding(.top, 1)
-                Text("As actualizações são publicadas nas releases do GitHub e verificadas com assinatura digital EdDSA antes de serem instaladas.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            HStack(spacing: 8) {
-                BrandCredit()
-                Spacer(minLength: 0)
-                Link("mamfo.net", destination: AppInfo.websiteURL)
-                    .font(.system(size: 11, weight: .semibold))
-            }
         }
-        .padding(22)
-        .frame(width: 480)
     }
 
     private var lastCheckText: String {
@@ -196,5 +206,254 @@ struct UpdateSettingsView: View {
         formatter.timeStyle = .short
         formatter.doesRelativeDateFormatting = true
         return "Última verificação de actualizações: \(formatter.string(from: date))."
+    }
+}
+
+// MARK: - Definições (licença + actualizações)
+
+struct SettingsView: View {
+    @EnvironmentObject private var license: LicenseManager
+    @ObservedObject var host: UpdaterHost
+    @StateObject private var token = LocalState("")
+    @StateObject private var activationError = LocalState("")
+    @StateObject private var copied = LocalState(false)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+
+            Divider()
+
+            Text("LICENÇA")
+                .font(.system(size: 10.5, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(.tertiary)
+
+            licenseSection
+
+            Divider()
+
+            Text("ACTUALIZAÇÕES AUTOMÁTICAS")
+                .font(.system(size: 10.5, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(.tertiary)
+
+            updatesSection
+
+            HStack(alignment: .top, spacing: 7) {
+                Image(systemName: "checkmark.shield")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Color.brand)
+                    .padding(.top, 1)
+                Text("As actualizações são publicadas nas releases do GitHub e verificadas com assinatura digital EdDSA antes de serem instaladas. Só são verificadas ou instaladas com a licença activa.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                BrandCredit()
+                Spacer(minLength: 0)
+                Link("Página do projecto", destination: AppInfo.projectURL)
+                    .font(.system(size: 11.5, weight: .semibold))
+                Link("mamfo.net", destination: AppInfo.websiteURL)
+                    .font(.system(size: 11.5, weight: .semibold))
+            }
+        }
+        .padding(22)
+        .frame(width: 540)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 54, height: 54)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("CitizenPrint")
+                        .font(.system(size: 17, weight: .bold))
+                    Spacer(minLength: 4)
+                    BrandLockup(markSize: 17, showSoftware: false)
+                }
+                Text("Versão \(AppInfo.version) (build \(AppInfo.build))")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Text("Fotos 10×15 cm e 15×20 cm para a Citizen CY-02.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Licença
+
+    @ViewBuilder
+    private var licenseSection: some View {
+        if let payload = license.status.payload {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.18, green: 0.68, blue: 0.38))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Licença activa")
+                            .font(.system(size: 13.5, weight: .semibold))
+                        Text("Titular: \(payload.holder)")
+                            .font(.system(size: 12))
+                        Text("Licença \(payload.serial) · Mac \(payload.hardware)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Text(payload.expiresAt.map { "Válida até \(LicenseToken.displayDate($0))" } ?? "Licença permanente")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                HStack {
+                    Text("Actualizações automáticas disponíveis.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Remover licença") {
+                        license.deactivate()
+                        activationError.value = ""
+                        token.value = ""
+                    }
+                    .font(.system(size: 11.5, weight: .semibold))
+                }
+            }
+            .padding(11)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color(red: 0.18, green: 0.68, blue: 0.38).opacity(0.09))
+            )
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                if let invalid = license.status.invalidMessage {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.orange)
+                        Text("A licença guardada não é válida: \(invalid)")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.orange.opacity(0.10)))
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Número de série deste Mac")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    HStack(spacing: 8) {
+                        Text(license.hardwareSerial.isEmpty ? "Indisponível" : license.hardwareSerial)
+                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .textSelection(.enabled)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.055)))
+                        Button(copied.value ? "Copiado ✓" : "Copiar") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(license.hardwareSerial, forType: .string)
+                            copied.value = true
+                        }
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .disabled(license.hardwareSerial.isEmpty)
+                        Spacer(minLength: 0)
+                    }
+                    Text("A licença é assinada e bloqueada a este número de série. Envie-o a quem emitiu a licença para receber o código.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Código de licença")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    ZStack(alignment: .topLeading) {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color(nsColor: .textBackgroundColor).opacity(0.9))
+                        if token.value.isEmpty {
+                            Text("Cole aqui o código de licença (CP1.…)")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 8)
+                        }
+                        TextEditor(text: Binding(
+                            get: { token.value },
+                            set: { token.value = $0; activationError.value = "" }
+                        ))
+                        .font(.system(size: 11, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .padding(4)
+                    }
+                    .frame(height: 70)
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
+
+                    if !activationError.value.isEmpty {
+                        Text(activationError.value)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    HStack(spacing: 12) {
+                        Button("Ativar licença") {
+                            activate()
+                        }
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.brand)
+                        .disabled(token.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Text(LicensePolicy.limitedModeDescription)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func activate() {
+        let trimmed = token.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        switch license.activate(token: trimmed) {
+        case .success:
+            token.value = ""
+            activationError.value = ""
+            copied.value = false
+        case .failure(let error):
+            activationError.value = error.localizedDescription
+        }
+    }
+
+    // MARK: Actualizações
+
+    @ViewBuilder
+    private var updatesSection: some View {
+        if let updater = host.updater {
+            UpdaterControls(host: host, updater: updater)
+        } else {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.brandOrange)
+                        .padding(.top, 1)
+                    Text("As verificações e actualizações automáticas só funcionam com uma licença activa.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                CheckForUpdatesView(host: host)
+            }
+        }
     }
 }

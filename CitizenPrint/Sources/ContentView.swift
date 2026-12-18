@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.openSettings) private var openSettings
     @StateObject private var drop = LocalState(false)
 
     var body: some View {
@@ -13,7 +14,11 @@ struct ContentView: View {
                 .fill(Color.primary.opacity(0.10))
                 .frame(width: 1)
                 .ignoresSafeArea()
-            MainPreviewView()
+            if model.workspaceMode == .event {
+                EventMainView()
+            } else {
+                MainPreviewView()
+            }
         }
         .frame(minWidth: 1040, minHeight: 680)
         .background(WindowConfigurator())
@@ -46,6 +51,54 @@ struct ContentView: View {
             return Alert(
                 title: Text("PDF exportado"),
                 message: Text("PDF com \(pagesDescription) guardado em «\(url.lastPathComponent)»."),
+                primaryButton: .default(Text("Mostrar no Finder")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                },
+                secondaryButton: .cancel(Text("OK"))
+            )
+        case .licenseRequired(let message):
+            return Alert(
+                title: Text("Licença necessária"),
+                message: Text(message),
+                primaryButton: .default(Text("Abrir Definições…")) {
+                    openSettings()
+                },
+                secondaryButton: .cancel(Text("Agora não"))
+            )
+        case .confirmEventPrint(let count):
+            let noun = count == 1 ? "1 foto" : "\(count) fotos"
+            return Alert(
+                title: Text("Confirmar impressão"),
+                message: Text("Tem a certeza que quer imprimir \(noun)?"),
+                primaryButton: .default(Text("Imprimir")) {
+                    model.confirmEventPrint()
+                },
+                secondaryButton: .cancel(Text("Cancelar"))
+            )
+        case .confirmFinishEvent(let name, let totalPhotos):
+            let noun = totalPhotos == 1 ? "1 fotografia impressa" : "\(totalPhotos) fotografias impressas"
+            return Alert(
+                title: Text("Terminar evento"),
+                message: Text("Tem a certeza que quer terminar o evento «\(name)»? Foram registadas \(noun). Os totais serão guardados num ficheiro para exportar."),
+                primaryButton: .default(Text("Escolher ficheiro…")) {
+                    model.confirmFinishEventExport()
+                },
+                secondaryButton: .cancel(Text("Cancelar"))
+            )
+        case .confirmClearEventHistory(let eventName):
+            return Alert(
+                title: Text("Eliminar registos"),
+                message: Text("Tem mesmo a certeza que pretende eliminar os registos do evento «\(eventName)»? O total do evento fica a zero."),
+                primaryButton: .default(Text("Eliminar")) {
+                    model.clearEventHistory()
+                },
+                secondaryButton: .cancel(Text("Cancelar"))
+            )
+        case .eventExported(let url, let eventName, let totalPhotos):
+            let noun = totalPhotos == 1 ? "1 fotografia impressa" : "\(totalPhotos) fotografias impressas"
+            return Alert(
+                title: Text("Evento terminado"),
+                message: Text("Evento «\(eventName)» terminado com \(noun). Totais guardados em «\(url.lastPathComponent)»."),
                 primaryButton: .default(Text("Mostrar no Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 },

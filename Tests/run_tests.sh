@@ -7,9 +7,10 @@ SRC="$ROOT/CitizenPrint/Sources"
 mkdir -p "$ROOT/build"
 swiftc -O -swift-version 5 -parse-as-library \
   -target "$(uname -m)-apple-macos14.0" \
-  -framework AppKit -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers -framework ApplicationServices \
+  -framework AppKit -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers -framework ApplicationServices -framework CryptoKit \
   -o "$ROOT/build/render_tests" \
   "$SRC/Models.swift" "$SRC/PhotoLoader.swift" "$SRC/SheetRenderer.swift" "$SRC/PDFExporter.swift" "$SRC/PrintController.swift" \
+  "$SRC/PhotoNumbering.swift" "$SRC/EventModels.swift" "$SRC/LicenseCore.swift" \
   "$ROOT/Tests/render_tests.swift" 2> "$ROOT/build/tests-compile.log" || {
     echo "Erro a compilar os testes:"; tail -n 30 "$ROOT/build/tests-compile.log"; exit 1;
   }

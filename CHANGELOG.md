@@ -1,5 +1,21 @@
 # Novidades do CitizenPrint
 
+## [1.8.0] - 2026-12-18
+
+- **Modo Evento (fotografias por número)** na barra lateral, alternável com o modo Fotografias:
+  - no início marca-se o **evento** (nome + *Iniciar evento*); todas as fotografias impressas ficam registadas no total desse evento;
+  - escolhe-se a **pasta das fotografias numeradas** e escrevem-se os **números** (um por linha). A procura é exacta na raiz da pasta, **sem zeros à esquerda nem prefixos** (`101.jpg`/`101.JPG`/`101.jpeg` sim; `0101.jpg` e `IMG_0101.jpg` não), nas extensões de imagem suportadas;
+  - grelha central com as fotografias encontradas e as que faltam assinaladas a vermelho, contagem `N de M fotografia(s) seleccionadas` e lista de números em falta;
+  - painel **Fotos Impressas** com histórico do evento (`Fotos | Hora | Total`), total impresso, apagar registo individual, *Eliminar registos* com confirmação e duplo clique para repor os números no editor;
+  - a impressão usa o pipeline da CY-02 (2 fotos 10×15 cm por folha ou 15×20 cm), só regista no evento depois de a impressão ser confirmada e limpa os números após sucesso;
+  - no fim, **Terminar evento…** guarda os totais num ficheiro escolhido pelo utilizador em **CSV** (`evento_id,evento,inicio,fim,total_fotos,total_impressoes`) ou **JSON** (`schema: citizenprint.evento.v1`, totais e detalhe das sessões de impressão, pronto para futura integração CRM) e arquiva o evento em `~/Library/Application Support/CitizenPrint/eventos.json`.
+- **Licenciamento e modo limitado**:
+  - a app instala-se e funciona **sem licença em modo limitado**: até 2 fotografias por trabalho; o modo Evento, a exportação PDF e as actualizações automáticas ficam bloqueados;
+  - licenças **Ed25519** assinadas, com titular, número de série de licença, validade opcional e **bloqueio ao número de série do Mac**; ativação/remoção em **Definições** (`⌘,`), que mostra o número de série do Mac e o estado da licença;
+  - **actualizações só com licença activa**: o Sparkle não arranca sem licença, o feed é recusado pelo delegate e o item *Verificar Actualizações…* fica desactivado;
+  - utilitário local `Scripts/license.sh` (`keygen`, `issue` com `--this-mac`/`--mac`/`--days`, `inspect`); chave privada fora do repositório em `~/.config/citizenprint/license_ed25519_key`, chave pública em `LicenseCore.swift`.
+- **341 testes automáticos** (102 novos): parsing e resolução de números/ficheiros sem zeros à esquerda, subpastas ignoradas, prioridade de extensões, arquivo e totais de eventos, exportação CSV/JSON, validação Ed25519 (assinaturas, versão, expiração, bloqueio ao Mac) e política do modo limitado.
+
 ## [1.7.0] - 2026-12-16
 
 - **Impressão 2-up no driver Citizen CY-02 (como no vídeo / LinkServer)**: nos modos de duas fotos, a app passa a usar os **formatos múltiplos do driver macOS da CY-02** — **PR (4x6)x2** nas fotos verticais e **(6x4)x2** nas fotos horizontais (papéis PPD `102x153mmx2` e `153x102mmx2`). Envia as fotografias em pares de páginas 10×15 cm e a CY-02 **imprime as duas na mesma folha 15×20 cm e corta a folha em duas fotografias individuais de 10×15 cm** (corte automático por fotografia, sem cortes manuais).

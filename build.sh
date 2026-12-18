@@ -73,7 +73,7 @@ for ARCH in "${ARCHS[@]}"; do
       -target "$ARCH-apple-macos$MIN_MACOS" \
       -F "$SPARKLE_DIR" -framework Sparkle \
       -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-      -framework AppKit -framework SwiftUI -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers \
+      -framework AppKit -framework SwiftUI -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers -framework CryptoKit -framework IOKit \
       -o "$OUT" \
       "${SOURCES[@]}" 2> "$BUILD_DIR/compile-$ARCH.log"; then
     echo "falhou a compilação para $ARCH:" >&2

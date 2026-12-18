@@ -38,18 +38,25 @@ enum Theme {
 
 struct SidebarView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var license: LicenseManager
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             brandBar
-            header
-            addButtonRow
-            photoList
-            Divider().padding(.horizontal, 16)
-            optionsSection
-            Divider().padding(.horizontal, 16)
-            footerSection
+            modePicker
+            if model.workspaceMode == .event {
+                EventSidebarView()
+            } else {
+                header
+                addButtonRow
+                photoList
+                Divider().padding(.horizontal, 16)
+                optionsSection
+                Divider().padding(.horizontal, 16)
+                footerSection
+            }
         }
         // Largura fixa da barra lateral; o alinhamento à esquerda e o recorte garantem que
         // nenhum controlo mais largo desloca ou corta o conteúdo (margens de 16 px dos dois lados).
@@ -64,6 +71,24 @@ struct SidebarView: View {
         HStack(alignment: .center, spacing: 8) {
             BrandLockup(markSize: 26)
             Spacer(minLength: 4)
+            if !license.isLicensed {
+                Button {
+                    openSettings()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 8.5, weight: .bold))
+                        Text("Limitado")
+                            .font(.system(size: 9.5, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.brandOrange)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.brandOrange.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+                .help("Modo limitado — abra as Definições para activar a licença")
+            }
             Text("v\(AppInfo.version)")
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(.tertiary)
@@ -75,6 +100,20 @@ struct SidebarView: View {
         .padding(.horizontal, 16)
         .padding(.top, 13)
         .padding(.bottom, 9)
+    }
+
+    // MARK: Mode picker
+
+    private var modePicker: some View {
+        Picker("Modo", selection: $model.workspaceMode) {
+            Text("Fotografias").tag(WorkspaceMode.photos)
+            Text("Eventos").tag(WorkspaceMode.event)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
     }
 
     // MARK: Header
@@ -233,6 +272,27 @@ struct SidebarView: View {
 
     private var footerSection: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if !license.isLicensed {
+                Button {
+                    openSettings()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text("Modo limitado · activar licença…")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color.brandOrange)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.brandOrange.opacity(0.10)))
+                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help(LicensePolicy.limitedModeDescription)
+            }
+
             if !model.photos.isEmpty {
                 savingsSummary
             }
@@ -268,7 +328,7 @@ struct SidebarView: View {
                         if model.isExporting {
                             ProgressView().controlSize(.mini)
                         } else {
-                            Image(systemName: "doc.richtext")
+                            Image(systemName: license.isLicensed ? "doc.richtext" : "lock.fill")
                         }
                         Text(model.isExporting ? "A exportar…" : "Exportar PDF…")
                     }
@@ -280,7 +340,7 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(model.photos.isEmpty || model.isExporting)
-                .help(model.exportHelpText)
+                .help(license.isLicensed ? model.exportHelpText : "A exportação PDF requer licença activa (⌘,)")
 
                 Spacer()
 

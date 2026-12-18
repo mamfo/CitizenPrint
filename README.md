@@ -45,9 +45,17 @@ O driver macOS da Citizen para a CY-02 (`CY.ppd`, versão 1.0.2) tem **papéis d
 - **Rodar** fotos 90°, **reordenar** (arrastar na lista ou menu de contexto *Mover para cima/baixo*), **remover** e **limpar**.
 - **Imprimir** (`⌘P`) através do diálogo nativo do macOS, já com a impressora Citizen CY-02 e o papel certo pré-selecionados (ex.: `PR (4x6)x2`), sem margens e a 100 %, uma página por fotografia, e um painel de lembrete no topo com o papel a confirmar e a explicação do corte automático. A impressora e as opções do driver escolhidas ficam memorizadas.
 - **Exportar PDF** (`⇧⌘E`): uma página por fotografia impressa — 4×6″/6×4″ (fotos 10×15 cm) ou 6×8″/8×6″ (fotos 15×20 cm) — a 600 dpi e JPEG de alta qualidade, pronta a arquivar ou a imprimir.
-- **Actualizações automáticas** (Sparkle 2.11): a app verifica as releases do GitHub, descarrega e instala novas versões em segundo plano; item *Verificar Actualizações…* no menu da aplicação e controlos na janela **Definições** (`⌘,`).
+- **Modo Evento (fotografias por número)**: alternável com o modo Fotografias no topo da barra lateral (requer licença activa):
+  - iniciar um evento com nome — todas as fotografias impressas ficam registadas no total desse evento; terminar o evento grava os totais num ficheiro **CSV** ou **JSON** (pronto para folha de cálculo ou futura integração CRM) e arquiva o evento em `~/Library/Application Support/CitizenPrint/eventos.json`;
+  - escolher a pasta das fotografias numeradas e escrever os números (um por linha; linhas inválidas e repetidos são ignorados);
+  - correspondência **exacta** pelo número inteiro sem zeros à esquerda nem prefixos: `101.jpg`, `101.JPG`, `101.jpeg`… correspondem a `101`; `0101.jpg` ou `IMG_0101.jpg` **não** correspondem; a procura é feita na raiz da pasta nas extensões suportadas;
+  - grelha central com as fotografias encontradas e as que faltam assinaladas a vermelho, contagem `N de M fotografia(s) seleccionadas` e lista de números em falta;
+  - painel *Fotos Impressas* com o histórico do evento (`Fotos | Hora | Total`), total impresso, apagar registo individual, *Eliminar registos* com confirmação e duplo clique para repor os números no editor;
+  - a impressão usa o mesmo pipeline da CY-02 (2 fotos 10×15 cm por folha ou 15×20 cm), só regista o evento depois de a impressão ser confirmada e limpa os números após sucesso.
+- **Licenciamento**: a app instala-se e funciona em **modo limitado** sem licença (até 2 fotografias por trabalho; o modo Evento, a exportação PDF e as actualizações automáticas ficam bloqueados). A licença é um código assinado com **Ed25519** e bloqueado ao **número de série do Mac**; active-a em **Definições** (`⌘,`), onde também pode copiar o número de série do seu Mac e remover a licença.
+- **Actualizações automáticas** (Sparkle 2.11): a app verifica as releases do GitHub, descarrega e instala novas versões em segundo plano, **apenas com licença activa**; item *Verificar Actualizações…* no menu da aplicação e controlos na janela **Definições** (`⌘,`).
 - **Marca mamfo.net**: ícone da app, logótipo «mamfo.net SOFTWARE» na barra lateral e nas Definições, rodapé «© 2026 mamfo.net Software» no painel «Acerca de» e ligações para [mamfo.net](https://mamfo.net) na Ajuda e nas Definições.
-- As preferências (disposição) são memorizadas entre sessões.
+- As preferências (disposição, modo e pasta do evento) são memorizadas entre sessões.
 
 ---
 
@@ -91,7 +99,7 @@ Testes automáticos do motor de composição (sem interface gráfica):
 ./Tests/run_tests.sh
 ```
 
-Correm **239 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos) e gravam imagens de verificação em `build/test-output/`.
+Correm **341 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos, números/ficheiros do modo Evento, arquivo e exportação CSV/JSON de eventos, validação de licenças Ed25519 e bloqueio ao número de série do Mac, modo limitado) e gravam imagens de verificação em `build/test-output/`.
 
 ---
 
@@ -109,6 +117,57 @@ Correm **239 verificações** (emparelhamento, disposição automática, folha i
 6. Clique **Imprimir**. A CY-02 imprime duas fotografias 10×15 cm por cada folha 15×20 cm e **corta a folha em duas fotografias individuais** — não é preciso cortar nada à mão. No modo 15×20 sai uma fotografia 15×20 cm (ou 20×15 cm) por folha, cortada pela impressora no fim.
 
 > **Dica:** a app já entrega o tamanho de página e o formato múltiplo corretos. Na primeira impressão com a CY-02, confirme no painel que o papel selecionado é o indicado no lembrete (`PR (4x6)x2`, `(6x4)x2` ou `(6x8)`). Se o driver não o tiver selecionado automaticamente, escolha-o nesse diálogo — a escolha fica guardada para as próximas vezes. No driver da CY-02, a opção *Border* (em *Printer Features*) deve ficar em *Disable* (é o valor por omissão), que corresponde a imprimir sem margens; *2inch cut* deve ficar em *Disable*.
+
+---
+
+## Modo Evento (fotografias por número)
+
+1. Escolha **Eventos** no seletor no topo da barra lateral (requer licença activa).
+2. No início do trabalho, escreva o nome do evento e clique **Iniciar evento**. O evento fica activo e todos os registos de impressão são contados no seu total.
+3. Clique **Selecionar pasta…** e escolha a pasta com as fotografias numeradas na raiz (por exemplo `101.jpg`, `102.JPG`, `103.png`). Não são aceites zeros à esquerda nem prefixos: `0101.jpg` e `IMG_0101.jpg` não correspondem a `101`.
+4. Escreva os números das fotografias, um por linha. A grelha mostra as encontradas com miniatura e as que faltam a vermelho; a barra lateral indica os números em falta e o resumo `N de M fotografia(s) seleccionadas`.
+5. Clique **Imprimir N fotos** (ou `⌘P`), confirme o alerta e conclua o diálogo de impressão. A impressão fica registada no histórico do evento (painel direito) só depois de confirmada; os números são limpos para o cliente seguinte.
+6. O painel **Fotos Impressas** permite duplo clique para repor os números de um registo no editor, apagar um registo individual ou *Eliminar registos* (com confirmação).
+7. No fim, clique **Terminar evento…** e confirme. Escolha onde guardar os totais e o formato (CSV ou JSON). O evento é então fechado e arquivado.
+
+**Ficheiros exportados no fim do evento:**
+
+- **CSV** — uma linha de totais: `evento_id,evento,inicio,fim,total_fotos,total_impressoes` (datas ISO 8601; o nome do evento é escapado segundo RFC 4180).
+- **JSON** — documento estruturado para futura integração com CRM:
+  `schema` (`citizenprint.evento.v1`), `id`, `nome`, `inicio`, `fim`, `total_fotos`, `total_impressoes` e `impressoes` (cada sessão com `id`, `data` e `numeros`).
+- O arquivo interno fica em `~/Library/Application Support/CitizenPrint/eventos.json`; o histórico do evento activo é guardado no mesmo ficheiro.
+
+O total do evento conta os números de fotografias impressos; nos modos de duas fotos, a cópia extra que completa um par ímpar (comportamento normal da CY-02) não é contada como uma fotografia adicional.
+
+---
+
+## Licenças e modo limitado
+
+- **Sem licença** a app instala-se e funciona com funcionalidade limitada: pode adicionar fotografias, pré-visualizar e imprimir até **2 fotografias por trabalho**. O modo **Evento**, a **exportação PDF** e as **actualizações automáticas** ficam bloqueados. A barra lateral mostra o aviso *Limitado* / *Modo limitado · activar licença…*.
+- **Licença activa** desbloqueia todo o modo Evento, a exportação PDF, impressões sem limite e as actualizações automáticas. A ativação faz-se em **Definições** (`⌘,`): copie o **número de série deste Mac** mostrado aí, cole o código de licença recebido e clique **Ativar licença**.
+- **Segurança:** cada licença é um código `CP1.<payload>.<assinatura>` assinado com **Ed25519** (CryptoKit) e contém o titular, o número de série da licença, o número de série do Mac (`hardware`) e a validade (permanente ou expiração opcional). A app valida a assinatura com a chave pública embutida em `LicenseCore.swift` e recusa licenças de outro Mac, alteradas ou expiradas.
+- **Actualizações:** o Sparkle só é iniciado e só recebe o feed quando existe uma licença activa; sem licença o item *Verificar Actualizações…* fica desactivado e as verificações automáticas são desligadas.
+- A licença guardada está em `~/Library/Application Support/CitizenPrint/licenca.txt` (pode ser removida nas Definições).
+
+### Emitir licenças (ferramenta local)
+
+A chave privada Ed25519 de licenciamento fica **fora do repositório**, em `~/.config/citizenprint/license_ed25519_key` (permissões 600) — guarde uma cópia de segurança e nunca a publique. A chave pública correspondente está em `CitizenPrint/Sources/LicenseCore.swift` (`LicenseToken.defaultPublicKeyBase64`).
+
+```bash
+# Gerar um novo par de chaves (só se ainda não existir; --force substitui)
+Scripts/license.sh keygen
+
+# Emitir uma licença permanente para um Mac (use --this-mac para o número de série local)
+Scripts/license.sh issue --name "Cliente Exemplo" --mac "C02XXXXXXXX" --serial CP-2026-0001
+
+# Emitir uma licença válida por 365 dias, imprimindo só o código
+Scripts/license.sh issue --name "Cliente Exemplo" --this-mac --days 365 --token-only
+
+# Inspeccionar um código e verificar a assinatura
+Scripts/license.sh inspect "CP1.…"
+```
+
+Se substituir a chave privada com `keygen`, actualize `LicenseToken.defaultPublicKeyBase64` no código da app e recompile — as licenças emitidas com a chave antiga deixam de ser aceites.
 
 ---
 
@@ -172,26 +231,33 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   │   ├── Info.plist           # bundle id, tipos de documento, chaves do Sparkle, copyright mamfo.net
 │   │   └── AppIcon.icns         # ícone com a marca mamfo.net
 │   └── Sources/
-│       ├── CitizenPrintApp.swift   # @main, menu, AppDelegate, Sparkle, Settings
+│       ├── CitizenPrintApp.swift   # @main, menu, AppDelegate, atualizações, Definições
 │       ├── Brand.swift             # marca mamfo.net: cores, símbolo, logótipo e créditos
-│       ├── Updates.swift           # Verificar Actualizações…, janela de Definições
+│       ├── Updates.swift           # Sparkle condicionado à licença, Definições (licença + actualizações)
+│       ├── LicenseCore.swift       # licenças Ed25519, validação, bloqueio ao Mac, política do modo limitado
+│       ├── LicenseManager.swift    # número de série do Mac (IOKit), activação e persistência da licença
 │       ├── Models.swift            # Photo, Sheet, SheetBuilder, PrintPage/PrintPageBuilder (páginas 4×6″/6×8″)
 │       ├── PhotoLoader.swift       # carregamento com EXIF, miniaturas, cache de impressão
+│       ├── PhotoNumbering.swift    # parsing de números e resolução exacta para ficheiros da pasta
+│       ├── EventModels.swift       # eventos, histórico de impressões, arquivo eventos.json, exportação CSV/JSON
 │       ├── SheetRenderer.swift     # composição Core Graphics (tiras virtuais, páginas individuais, rotação, 600 dpi)
 │       ├── PDFExporter.swift       # exportação PDF (uma página por fotografia impressa)
 │       ├── PrintController.swift   # formatos CY-02 (PR (4x6)x2 / (6x4)x2 / (6x8)), NSPrintInfo, PrintPagesView, lembrete
-│       ├── AppModel.swift          # estado, importação, preferências, impressão, exportação
+│       ├── AppModel.swift          # estado, importação, preferências, eventos, impressão, exportação, alertas
 │       ├── ContentView.swift       # janela centrada no ecrã principal, drag & drop, alertas
-│       ├── SidebarView.swift       # lista de fotos, disposição, resumo, botões
+│       ├── SidebarView.swift       # seletor Fotografias/Eventos, lista de fotos, disposição, resumo, botões
+│       ├── EventViews.swift        # modo Evento: barra lateral, grelha de números, histórico e modos bloqueados
 │       ├── PreviewViews.swift      # pré-visualização das tiras/folhas, estado vazio, ajuda
 │       └── LocalState.swift        # caixas observáveis para estado local das vistas
 ├── Scripts/
 │   ├── fetch_sparkle.sh         # descarrega o Sparkle 2.11.0 (SHA-256 verificado) para vendor/
 │   ├── release.sh               # nova versão: version.env + commit + tag + push
 │   ├── extract_release_notes.py # extrai a secção do CHANGELOG.md para as release notes
-│   └── make_icon.swift          # gerador do ícone com a marca mamfo.net (Core Graphics)
+│   ├── make_icon.swift          # gerador do ícone com a marca mamfo.net (Core Graphics)
+│   ├── license.sh               # utilitário local de licenças (compila/corre license_tool.swift)
+│   └── license_tool.swift       # keygen / issue / inspect de licenças Ed25519
 ├── Tests/
-│   ├── render_tests.swift       # 239 verificações do motor
+│   ├── render_tests.swift       # 341 verificações do motor, eventos e licenças
 │   └── run_tests.sh
 ├── vendor/                      # (gerado, ignorado pelo git) Sparkle.framework + ferramentas
 └── dist/                        # (gerado, ignorado pelo git) CitizenPrint.app
@@ -215,7 +281,9 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - **Número ímpar:** nos modos de duas fotos a última foto sai sempre duas vezes (duas cópias individuais), porque o *multiple layout* da CY-02 imprime e corta aos pares.
 - **Formato das células (sempre sem margens):** no modo *Lado a lado*, fotos horizontais são recortadas para páginas verticais 10×15 cm; no modo *Empilhadas*, fotos verticais são recortadas para páginas horizontais 15×10 cm. O modo *Automático* evita isso escolhendo a disposição adequada a cada par. No modo **15×20**, o papel tem proporção 3:4 (diferente dos 2:3 das fotos 10×15 cm), pelo que a foto é recortada ~11 % no lado maior para encher a folha. A pré-visualização mostra sempre o resultado antes de imprimir.
 - O mesmo ficheiro não é adicionado duas vezes à lista (fotografias repetidas são ignoradas com aviso).
-- Fechar a janela termina a app; a lista de fotos não é guardada entre sessões (as preferências, a configuração de impressão e as definições de actualização são).
+- Fechar a janela termina a app; a lista de fotos e os números por escrever não são guardados entre sessões (as preferências, a pasta do evento, o evento activo/arquivado em `eventos.json`, a licença e a configuração de impressão são).
+- **Licenciamento:** o bloqueio da licença baseia-se na assinatura Ed25519 e no número de série do Mac, verificado offline; não há validação online nem revogação remota. A app é distribuída com assinatura *ad-hoc* (código aberto), pelo que a protecção é dissuasora e adequada a clientes normais, não contra engenharia inversa determinada. A chave privada de licenciamento nunca deve ser commitada; guarde uma cópia de segurança em `~/.config/citizenprint/license_ed25519_key`.
+- **Modo Evento:** os números são procurados apenas na raiz da pasta escolhida, em nomes exactamente numéricos sem zeros à esquerda nem prefixos (`101.jpg` sim; `0101.jpg`/`IMG_0101.jpg` não). A correspondência de extensões segue a ordem de preferência (`jpg`, `jpeg`, `png`, `heic`, `heif`, `tif`, `tiff`, `bmp`, `gif`, `webp`, `jp2`). O evento activo e os eventos terminados ficam em `~/Library/Application Support/CitizenPrint/eventos.json`; o ficheiro de totais só é gravado quando termina o evento.
 - A assinatura da app é *ad-hoc* (sem conta Apple Developer). O Sparkle aceita actualizações autenticadas por EdDSA; se a app for instalada noutro Mac, poderá ser necessário abrir com *botão direito → Abrir* na primeira vez.
 - O repositório tem de continuar **público** para que o feed e os downloads das releases funcionem sem credenciais nas apps instaladas.
 - Papel e fita recomendados: mídia genuína Citizen **CY-MS68-A5** (rolo de 6″, 15×20 cm, 350 folhas 15×20 cm ou 700 fotos 4×6″ por rolo) — com esta app dá até 700 fotos 10×15 cm por rolo (duas por cada folha 15×20 cm).

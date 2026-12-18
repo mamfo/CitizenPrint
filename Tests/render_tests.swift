@@ -3,6 +3,7 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 import AppKit
+import CryptoKit
 
 // Testes automáticos do motor de composição (sem interface gráfica).
 // Compilar e correr com Tests/run_tests.sh
@@ -623,6 +624,261 @@ enum RenderTests {
         check(PhotoLoader.isSupported(URL(fileURLWithPath: "/a/b/FOTO.HEIC")), "extensão em maiúsculas suportada")
         check(!PhotoLoader.isSupported(URL(fileURLWithPath: "/a/b/documento.pdf")), "PDF não é suportado")
         check(PhotoLoader.downsample(image: pRed.preview, maxPixel: 100)!.width == 67, "downsample proporcional (67 px de largura)")
+
+        // 10. Números e ficheiros (modo Evento) ------------------------------------------------
+        section("10. Números e ficheiros (fotografias por número)")
+        check(PhotoNumbering.parseNumbers("101\n102\n 103 \n\n101") == [101, 102, 103], "números: trim, ignora linhas vazias e remove repetidos mantendo a ordem")
+        check(PhotoNumbering.parseNumbers("5\r\n4\r\n5\r\n6") == [5, 4, 6], "números: aceita CRLF e preserva a ordem")
+        check(PhotoNumbering.parseNumbers("0105") == [], "números: rejeita zeros à esquerda no texto")
+        check(PhotoNumbering.parseNumbers("0105\n105") == [105], "números: 0105 é ignorado mas 105 é válido")
+        check(PhotoNumbering.parseNumbers("101 102\nIMG_101\n109.jpg\n-5\n0\n+7\nabc\n999999999999999999999999") == [], "números: ignora texto, negativos, zero, prefixos e overflow")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/101.jpg")) == 101, "ficheiro 101.jpg corresponde a 101")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/101.JPG")) == 101, "extensão em maiúsculas corresponde")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/0101.jpg")) == nil, "0101.jpg NÃO corresponde a 101 (sem zeros à esquerda)")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/IMG_101.jpg")) == nil, "IMG_101.jpg não corresponde (sem prefixos)")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/101.pdf")) == nil, "extensão não suportada é ignorada")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/0.jpg")) == nil, "0.jpg não é um número positivo válido")
+        check(PhotoNumbering.canonicalNumber(for: URL(fileURLWithPath: "/tmp/101.gif")) == 101, "formatos suportados pelo CitizenPrint (gif) são aceites")
+
+        let candidates: [URL] = [
+            URL(fileURLWithPath: "/fotos/101.jpeg"),
+            URL(fileURLWithPath: "/fotos/101.JPG"),
+            URL(fileURLWithPath: "/fotos/102.png"),
+            URL(fileURLWithPath: "/fotos/0103.jpg"),
+            URL(fileURLWithPath: "/fotos/105.webp"),
+            URL(fileURLWithPath: "/fotos/00106.jpg")
+        ]
+        let resolved = PhotoNumbering.resolve(numbers: [101, 102, 103, 104, 105, 106, 107], availableFiles: candidates)
+        check(resolved[101]?.lastPathComponent == "101.JPG", "resolução: prefere .jpg a .jpeg para o mesmo número")
+        check(resolved[102]?.lastPathComponent == "102.png", "resolução: encontra 102.png")
+        check(resolved[103] == nil, "resolução: 0103.jpg não conta como 103")
+        check(resolved[104] == nil, "resolução: número inexistente fica em falta")
+        check(resolved[105]?.lastPathComponent == "105.webp", "resolução: encontra WebP suportado")
+        check(resolved[106] == nil, "resolução: 00106.jpg não conta como 106")
+        check(resolved[107] == nil, "resolução: número inexistente fica em falta")
+
+        let numbersFolder = outputDir.appendingPathComponent("pastas-numeros", isDirectory: true)
+        let numbersSub = numbersFolder.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: numbersSub, withIntermediateDirectories: true)
+        for name in ["201.jpg", "202.PNG", "0203.jpg", "sub/204.jpg", "301.jpeg", "301.jpg", "305.heic"] {
+            try Data("x".utf8).write(to: numbersFolder.appendingPathComponent(name))
+        }
+        let folderResolved = PhotoNumbering.resolve(numbers: [201, 202, 203, 204, 301, 305], inFolder: numbersFolder)
+        check(folderResolved[201]?.lastPathComponent == "201.jpg", "pasta: resolve 201.jpg")
+        check(folderResolved[202]?.lastPathComponent == "202.PNG", "pasta: resolve 202.PNG")
+        check(folderResolved[203] == nil, "pasta: ignora 0203.jpg")
+        check(folderResolved[204] == nil, "pasta: ignora ficheiros em subpastas")
+        check(folderResolved[301]?.lastPathComponent == "301.jpg", "pasta: prefere .jpg a .jpeg")
+        check(folderResolved[305]?.lastPathComponent == "305.heic", "pasta: resolve HEIC")
+
+        // 11. Eventos: arquivo, totais e exportação ---------------------------------------------
+        section("11. Eventos: contagem de fotografias e exportação")
+        let eventsURL = outputDir.appendingPathComponent("eventos-teste.json")
+        let eventStore = EventStore(fileURL: eventsURL)
+        check(eventStore.load().events.isEmpty, "eventos: arquivo inexistente começa vazio")
+        var archive = EventArchive()
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        do {
+            _ = try archive.startEvent(name: "   ", at: t0)
+            check(false, "eventos: nome vazio devia falhar")
+        } catch let error as EventArchiveError {
+            check(error == .emptyName, "eventos: nome vazio devolve emptyName")
+        } catch { check(false, "eventos: erro inesperado com nome vazio") }
+        let started = try! archive.startEvent(name: "Festa de Natal", at: t0)
+        check(archive.activeEvent?.id == started.id, "eventos: iniciar evento fica activo")
+        check(started.startedAt == t0 && started.endedAt == nil, "eventos: guarda o início e ainda não tem fim")
+        check(archive.finishedEvents.isEmpty, "eventos: nenhum evento terminado ainda")
+        do {
+            _ = try archive.startEvent(name: "Outro", at: t0)
+            check(false, "eventos: não devia permitir dois eventos activos")
+        } catch let error as EventArchiveError {
+            check(error == .alreadyActive, "eventos: segundo evento activo é recusado")
+        } catch { check(false, "eventos: erro inesperado ao abrir segundo evento") }
+
+        let print1 = try! archive.appendPrint(numbers: [101, 102], at: t0.addingTimeInterval(10))
+        let print2 = try! archive.appendPrint(numbers: [103], at: t0.addingTimeInterval(20))
+        check(archive.activeEvent?.totalPhotos == 3, "eventos: total soma as fotografias das duas impressões")
+        check(archive.activeEvent?.totalPrintSessions == 2, "eventos: conta duas sessões de impressão")
+        check(print1.id != print2.id && print1.total == 2 && print2.total == 1, "eventos: cada registo tem id e total próprios")
+        check(archive.deletePrint(id: UUID()) == false, "eventos: apagar registo inexistente devolve false")
+        check(archive.deletePrint(id: print1.id) == true, "eventos: apaga registo existente")
+        check(archive.activeEvent?.totalPhotos == 1, "eventos: total actualiza depois de apagar registo")
+        check(archive.clearActivePrints() == true, "eventos: limpar registos devolve true")
+        check(archive.activeEvent?.totalPhotos == 0 && archive.activeEvent?.prints.isEmpty == true, "eventos: limpar registos deixa total a zero")
+        check(archive.clearActivePrints() == false, "eventos: limpar sem registos devolve false")
+        _ = try! archive.appendPrint(numbers: [201, 202, 203], at: t0.addingTimeInterval(30))
+        let endedDate = t0.addingTimeInterval(3600)
+        let finished = try! archive.finishActiveEvent(at: endedDate)
+        check(finished.endedAt == endedDate, "eventos: terminar regista a hora de fim")
+        check(archive.activeEvent == nil, "eventos: terminar deixa de haver evento activo")
+        check(archive.finishedEvents.count == 1 && archive.finishedEvents.first?.totalPhotos == 3, "eventos: evento terminado fica arquivado com total 3")
+        do {
+            _ = try archive.finishActiveEvent(at: endedDate)
+            check(false, "eventos: terminar sem evento activo devia falhar")
+        } catch let error as EventArchiveError {
+            check(error == .noActiveEvent, "eventos: terminar sem evento activo devolve noActiveEvent")
+        } catch { check(false, "eventos: erro inesperado ao terminar sem evento activo") }
+        do {
+            _ = try archive.appendPrint(numbers: [999], at: endedDate)
+            check(false, "eventos: imprimir sem evento activo devia falhar")
+        } catch let error as EventArchiveError {
+            check(error == .noActiveEvent, "eventos: registar impressão sem evento activo devolve noActiveEvent")
+        } catch { check(false, "eventos: erro inesperado ao imprimir sem evento activo") }
+
+        try! eventStore.save(archive)
+        let loadedArchive = eventStore.load()
+        check(loadedArchive == archive, "eventos: gravar e ler o arquivo preserva tudo (datas, ids, números)")
+        check(loadedArchive.finishedEvents.first?.startedAt == t0, "eventos: data de início preservada em ISO8601")
+        try! Data("isto não é json".utf8).write(to: eventsURL)
+        check(eventStore.load().events.isEmpty, "eventos: ficheiro corrompido não rebenta (volta vazio)")
+
+        // Exportação CSV / JSON
+        let exportEvent = EventRecord(
+            id: UUID(uuidString: "11111111-2222-3333-4444-555555555555")!,
+            name: "Festa \"X\", 2026",
+            startedAt: t0,
+            endedAt: endedDate,
+            prints: [
+                EventPrintRecord(id: UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!, date: t0.addingTimeInterval(60), numbers: [101, 102]),
+                EventPrintRecord(id: UUID(uuidString: "BBBBBBBB-CCCC-DDDD-EEEE-FFFFFFFFFFFF")!, date: t0.addingTimeInterval(120), numbers: [103])
+            ]
+        )
+        let csv = EventExporter.csv(for: exportEvent)
+        let csvLines = csv.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        check(csvLines.count == 3 && csvLines.last == "", "CSV: cabeçalho, uma linha de totais e newline final")
+        check(csvLines[0] == "evento_id,evento,inicio,fim,total_fotos,total_impressoes", "CSV: cabeçalho dos totais")
+        check(csvLines[1].hasPrefix("11111111-2222-3333-4444-555555555555,\"Festa \"\"X\"\", 2026\",2027-"), "CSV: aspas e vírgulas no nome do evento são escapadas")
+        check(csvLines[1].hasSuffix(",3,2"), "CSV: termina com total de fotos (3) e sessões (2)")
+        check(csvLines[1].contains("2027-01-15T08:00:00Z"), "CSV: data de início em ISO8601 (\(csvLines[1]))")
+        check(csvLines[1].contains("2027-01-15T09:00:00Z"), "CSV: data de fim em ISO8601")
+
+        let exportDoc = EventExporter.jsonDocument(for: exportEvent)
+        check(exportDoc.schema == "citizenprint.evento.v1", "JSON: schema citizenprint.evento.v1")
+        check(exportDoc.id == "11111111-2222-3333-4444-555555555555", "JSON: id do evento")
+        check(exportDoc.nome == "Festa \"X\", 2026" && exportDoc.total_fotos == 3 && exportDoc.total_impressoes == 2, "JSON: nome e totais")
+        check(exportDoc.impressoes.count == 2 && exportDoc.impressoes[0].numeros == [101, 102] && exportDoc.impressoes[1].numeros == [103], "JSON: detalhe das impressões")
+        check(exportDoc.fim != nil && exportDoc.impressoes[0].data == "2027-01-15T08:01:00Z", "JSON: datas em ISO8601 UTC")
+        let jsonData = try! EventExporter.jsonData(for: exportEvent)
+        let jsonObject = try! JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
+        check(jsonObject?["total_fotos"] as? Int == 3 && jsonObject?["impressoes"] != nil, "JSON: dados gravados contêm totais e impressões")
+        check((try? EventExporter.data(for: exportEvent, format: .csv)) == Data(csv.utf8), "exportação: formato CSV devolve o texto certo")
+        check((try? EventExporter.data(for: exportEvent, format: .json)) == jsonData, "exportação: formato JSON devolve os dados certos")
+        let unquoted = EventRecord(name: "Batizado", startedAt: t0, endedAt: endedDate, prints: [])
+        check(EventExporter.csv(for: unquoted).contains(",Batizado,,") == false, "CSV: nome sem vírgulas não é citado (inicio preenchido)")
+        check(EventExporter.csv(for: unquoted).contains(",Batizado,2027-"), "CSV: nome simples aparece sem aspas")
+        let slugName = EventExporter.suggestedFileName(for: EventRecord(name: "Batizado João / 2026", startedAt: t0), format: .csv)
+        check(slugName.hasPrefix("evento-batizado-joao-2026-") && slugName.hasSuffix(".csv"), "nome do ficheiro CSV é limpo (\(slugName))")
+        let jsonName = EventExporter.suggestedFileName(for: EventRecord(name: "Festa", startedAt: t0), format: .json)
+        check(jsonName.hasSuffix(".json"), "nome do ficheiro JSON termina em .json")
+
+        // 12. Licenças e modo limitado ----------------------------------------------------------
+        section("12. Licenças Ed25519, bloqueio ao Mac e modo limitado")
+        let licenseKey = Curve25519.Signing.PrivateKey()
+        let otherKey = Curve25519.Signing.PrivateKey()
+        let public64 = licenseKey.publicKey.rawRepresentation.base64EncodedString()
+        let payload = LicensePayload(
+            v: 1,
+            serial: "CP-2026-0001",
+            holder: "Cliente Teste",
+            hardware: "C02SERIAL01",
+            issuedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            expiresAt: Date(timeIntervalSince1970: 1_800_000_000 + 86400)
+        )
+        let token = try! LicenseToken.encode(payload: payload, privateKey: licenseKey)
+        check(token.hasPrefix("CP1.") && token.components(separatedBy: ".").count == 3, "licença: formato CP1.<payload>.<assinatura>")
+        check(!token.contains("+") && !token.contains("/") && !token.contains("="), "licença: base64url sem +, / nem =")
+        let verified = try! LicenseToken.verify(token, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_500))
+        check(verified == payload, "licença: valida assinatura e devolve o conteúdo")
+        let verifiedLower = try! LicenseToken.verify(token, hardwareSerial: " c02serial01 ", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_500))
+        check(verifiedLower.serial == "CP-2026-0001", "licença: número de série do Mac comparado sem espaços nem maiúsculas")
+        do {
+            _ = try LicenseToken.verify(token, hardwareSerial: "C02SERIAL01", publicKeyBase64: otherKey.publicKey.rawRepresentation.base64EncodedString(), now: Date(timeIntervalSince1970: 1_800_000_500))
+            check(false, "licença: chave pública errada devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .invalidSignature, "licença: assinatura com outra chave é rejeitada")
+        } catch { check(false, "licença: erro inesperado com chave errada") }
+        do {
+            _ = try LicenseToken.verify(token, hardwareSerial: "OUTROMAC", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_500))
+            check(false, "licença: licença de outro Mac devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .otherMachine(licensed: "C02SERIAL01", current: "OUTROMAC"), "licença: bloqueada ao número de série do Mac")
+        } catch { check(false, "licença: erro inesperado com outro Mac") }
+        do {
+            _ = try LicenseToken.verify(token, hardwareSerial: "   ", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_500))
+            check(false, "licença: sem número de série do Mac devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .missingMachineSerial, "licença: exige número de série do Mac")
+        } catch { check(false, "licença: erro inesperado sem número de série") }
+        do {
+            _ = try LicenseToken.verify(token, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_000 + 86400 + 1))
+            check(false, "licença: expirada devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .expired(Date(timeIntervalSince1970: 1_800_000_000 + 86400)), "licença: expirada é recusada")
+        } catch { check(false, "licença: erro inesperado com licença expirada") }
+        let expiredIgnored = try! LicenseToken.verify(token, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_000 + 86400 + 1), checkExpiry: false)
+        check(expiredIgnored.serial == "CP-2026-0001", "licença: checkExpiry:false permite inspeccionar licença expirada")
+        let futurePayload = LicensePayload(serial: "CP-FUTURE", holder: "Cliente", hardware: "C02SERIAL01", issuedAt: Date(), expiresAt: Date(timeIntervalSince1970: 2_000_000_000))
+        let futureToken = try! LicenseToken.encode(payload: futurePayload, privateKey: licenseKey)
+        check((try? LicenseToken.verify(futureToken, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_900_000_000)))?.serial == "CP-FUTURE", "licença: válida até à data de expiração")
+        let permanentPayload = LicensePayload(serial: "CP-PERM", holder: "Cliente", hardware: "C02SERIAL01", issuedAt: Date(), expiresAt: nil)
+        let permanentToken = try! LicenseToken.encode(payload: permanentPayload, privateKey: licenseKey)
+        check((try? LicenseToken.verify(permanentToken, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 2_500_000_000)))?.serial == "CP-PERM", "licença: sem expiração é permanente")
+        let badVersion = LicensePayload(serial: "CP-V2", holder: "Cliente", hardware: "C02SERIAL01", issuedAt: Date(), expiresAt: nil)
+        var badVersionPayload = badVersion
+        badVersionPayload.v = 2
+        let badVersionToken = try! LicenseToken.encode(payload: badVersionPayload, privateKey: licenseKey)
+        do {
+            _ = try LicenseToken.verify(badVersionToken, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date())
+            check(false, "licença: versão 2 devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .unsupportedVersion, "licença: versão desconhecida é rejeitada")
+        } catch { check(false, "licença: erro inesperado com versão desconhecida") }
+        check((try? LicenseToken.decodePayload(token)) == payload, "licença: decodePayload devolve o conteúdo")
+        for bad in ["", "   ", "abc", "CP1.abc", "CP1.abc.def", "CP2.\(token.components(separatedBy: ".")[1]).\(token.components(separatedBy: ".")[2])"] {
+            do {
+                _ = try LicenseToken.verify(bad, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date())
+                check(false, "licença: token inválido devia falhar (\(bad.prefix(12)))")
+            } catch let error as LicenseValidationError {
+                check(error == .empty || error == .malformed, "licença: token malformado é rejeitado (\(bad.prefix(12)))")
+            } catch { check(false, "licença: erro inesperado em token malformado") }
+        }
+        // Assinatura alterada / payload alterado
+        let tokenParts = token.components(separatedBy: ".")
+        let flippedSig = String(tokenParts[2].prefix(10)) + (tokenParts[2].hasPrefix("A") ? "B" : "A") + String(tokenParts[2].dropFirst(11))
+        let tamperedSigToken = "CP1.\(tokenParts[1]).\(flippedSig)"
+        do {
+            _ = try LicenseToken.verify(tamperedSigToken, hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_500))
+            check(false, "licença: assinatura alterada devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .invalidSignature || error == .malformed, "licença: assinatura alterada é rejeitada")
+        } catch { check(false, "licença: erro inesperado em assinatura alterada") }
+        let tamperedPayload = String(tokenParts[1].prefix(6)) + (tokenParts[1].hasPrefix("A") ? "B" : "A") + String(tokenParts[1].dropFirst(7))
+        do {
+            _ = try LicenseToken.verify("CP1.\(tamperedPayload).\(tokenParts[2])", hardwareSerial: "C02SERIAL01", publicKeyBase64: public64, now: Date(timeIntervalSince1970: 1_800_000_500))
+            check(false, "licença: payload alterado devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .invalidSignature || error == .malformed, "licença: payload alterado é rejeitado")
+        } catch { check(false, "licença: erro inesperado em payload alterado") }
+        check(Data(base64Encoded: LicenseToken.defaultPublicKeyBase64)?.count == 32, "licença: chave pública Ed25519 embutida tem 32 bytes")
+        check((try? Curve25519.Signing.PublicKey(rawRepresentation: Data(base64Encoded: LicenseToken.defaultPublicKeyBase64)!)) != nil, "licença: chave pública embutida é válida")
+        check(!LicenseToken.displayDate(Date()).isEmpty, "licença: formata a data de validade")
+
+        check(LicensePolicy.maxUnlicensedPhotosPerJob == 2, "modo limitado: 2 fotografias por trabalho sem licença")
+        check(LicensePolicy.allowsPrinting(photoCount: 1, licensed: false), "modo limitado: permite 1 foto sem licença")
+        check(LicensePolicy.allowsPrinting(photoCount: 2, licensed: false), "modo limitado: permite 2 fotos sem licença")
+        check(!LicensePolicy.allowsPrinting(photoCount: 3, licensed: false), "modo limitado: bloqueia 3 fotos sem licença")
+        check(!LicensePolicy.allowsPrinting(photoCount: 0, licensed: false), "modo limitado: 0 fotos não é um trabalho imprimível")
+        check(LicensePolicy.allowsPrinting(photoCount: 3, licensed: true) && LicensePolicy.allowsPrinting(photoCount: 100, licensed: true), "com licença: sem limite de fotografias")
+        check(LicensePolicy.limitedModeDescription.contains("2") && LicensePolicy.limitedModeDescription.contains("Evento"), "modo limitado: descrição explica o limite e o modo Evento")
+        let activeStatus = LicenseStatus(state: .active(payload))
+        check(activeStatus.isActive && activeStatus.payload == payload && activeStatus.serial == "CP-2026-0001" && activeStatus.holder == "Cliente Teste", "estado da licença activa expõe o conteúdo")
+        check(!LicenseStatus.unlicensed.isActive && LicenseStatus.unlicensed.payload == nil, "estado sem licença não está activo")
+        let invalidStatus = LicenseStatus(state: .invalid("Assinatura inválida"))
+        check(!invalidStatus.isActive && invalidStatus.invalidMessage == "Assinatura inválida", "estado inválido guarda a mensagem")
+        LicenseGate.shared.setActive(true)
+        check(LicenseGate.shared.isActive, "LicenseGate: activa e lê o estado entre threads")
+        LicenseGate.shared.setActive(false)
+        check(!LicenseGate.shared.isActive, "LicenseGate: desactiva")
 
         // Resumo ------------------------------------------------------------------------------
         print("\n==============================================")
