@@ -627,8 +627,9 @@ enum RenderTests {
 
         // 10. Números e ficheiros (modo Evento) ------------------------------------------------
         section("10. Números e ficheiros (fotografias por número)")
-        check(PhotoNumbering.parseNumbers("101\n102\n 103 \n\n101") == [101, 102, 103], "números: trim, ignora linhas vazias e remove repetidos mantendo a ordem")
-        check(PhotoNumbering.parseNumbers("5\r\n4\r\n5\r\n6") == [5, 4, 6], "números: aceita CRLF e preserva a ordem")
+        check(PhotoNumbering.parseNumbers("101\n102\n 103 \n\n101") == [101, 102, 103, 101], "números: trim, ignora linhas vazias e preserva repetidos (cópias) pela ordem escrita")
+        check(PhotoNumbering.parseNumbers("5\r\n4\r\n5\r\n6") == [5, 4, 5, 6], "números: aceita CRLF, preserva repetidos e a ordem")
+        check(PhotoNumbering.parseNumbers("101\n101\n101\n102") == [101, 101, 101, 102], "números: 101 três vezes → 3 cópias da foto 101 + 1 da 102")
         check(PhotoNumbering.parseNumbers("0105") == [], "números: rejeita zeros à esquerda no texto")
         check(PhotoNumbering.parseNumbers("0105\n105") == [105], "números: 0105 é ignorado mas 105 é válido")
         check(PhotoNumbering.parseNumbers("101 102\nIMG_101\n109.jpg\n-5\n0\n+7\nabc\n999999999999999999999999") == [], "números: ignora texto, negativos, zero, prefixos e overflow")
@@ -849,6 +850,11 @@ enum RenderTests {
         check(archive.activeEvent?.totalPhotos == 3, "eventos: total soma as fotografias das duas impressões")
         check(archive.activeEvent?.totalPrintSessions == 2, "eventos: conta duas sessões de impressão")
         check(print1.id != print2.id && print1.total == 2 && print2.total == 1, "eventos: cada registo tem id e total próprios")
+        let duplicateRecord = try! archive.appendPrint(numbers: [101, 101, 102], at: t0.addingTimeInterval(25))
+        check(duplicateRecord.total == 3 && duplicateRecord.numbers == [101, 101, 102], "eventos: cópias repetidas contam como fotografias adicionais (101,101,102 → total 3)")
+        check(archive.activeEvent?.totalPhotos == 6, "eventos: total soma cópias repetidas (2+1+3 = 6)")
+        check(archive.deletePrint(id: duplicateRecord.id) == true, "eventos: apaga registo com cópias repetidas")
+        check(archive.activeEvent?.totalPhotos == 3, "eventos: total volta a 3 depois de apagar as cópias")
         check(archive.deletePrint(id: UUID()) == false, "eventos: apagar registo inexistente devolve false")
         check(archive.deletePrint(id: print1.id) == true, "eventos: apaga registo existente")
         check(archive.activeEvent?.totalPhotos == 1, "eventos: total actualiza depois de apagar registo")
@@ -900,6 +906,16 @@ enum RenderTests {
         check(csvLines[1].hasSuffix(",3,2"), "CSV: termina com total de fotos (3) e sessões (2)")
         check(csvLines[1].contains("2027-01-15T08:00:00Z"), "CSV: data de início em ISO8601 (\(csvLines[1]))")
         check(csvLines[1].contains("2027-01-15T09:00:00Z"), "CSV: data de fim em ISO8601")
+
+        let duplicateEvent = EventRecord(
+            name: "Cópias",
+            startedAt: t0,
+            endedAt: endedDate,
+            prints: [EventPrintRecord(date: t0.addingTimeInterval(60), numbers: [101, 101, 102])]
+        )
+        check(duplicateEvent.totalPhotos == 3, "exportação: total do evento com cópias repetidas é 3")
+        check(EventExporter.jsonDocument(for: duplicateEvent).impressoes[0].numeros == [101, 101, 102], "exportação JSON: preserva as cópias repetidas nos números")
+        check(EventExporter.csv(for: duplicateEvent).hasSuffix(",3,1\n"), "exportação CSV: total_fotos 3 e total_impressoes 1 com cópias repetidas")
 
         let exportDoc = EventExporter.jsonDocument(for: exportEvent)
         check(exportDoc.schema == "citizenprint.evento.v1", "JSON: schema citizenprint.evento.v1")

@@ -1,5 +1,12 @@
 # Novidades do CitizenPrint
 
+## [1.12.0] - 2026-12-18
+
+- **Cópias repetidas na lista de números**: o cliente pode pedir 2 ou mais cópias da mesma fotografia; escrever o mesmo número várias vezes (ex.: `101`, `101`, `102`) passa a ser aceite e cada linha conta como uma fotografia/cópia adicional, pela ordem escrita.
+- A grelha mostra uma entrada por cópia, a contagem `N de M seleccionadas`, o histórico (`Fotos | Hora | Total`), o total do evento e a exportação CSV/JSON preservam as repetições (ex.: `101,101,102` com total 3). A lista de «Não encontradas» continua a mostrar cada número em falta apenas uma vez.
+- A dica do editor passou a indicar «Um número por linha · repita para cópias».
+- **393 testes automáticos** (8 novos/atualizados para cópias repetidas no parsing, totais do evento, histórico e exportação CSV/JSON).
+
 ## [1.11.0] - 2026-12-18
 
 - **Folha demo 15×20 cm com 8 miniaturas numeradas por folha**: botão **Folha demo 15×20 · 8 miniaturas** no modo Evento que imprime todas as fotografias numeradas da pasta em folhas 15×20 cm (papel `(6x8)` da CY-02, sem margens), em grelha 2 colunas × 4 linhas.

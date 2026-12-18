@@ -161,7 +161,16 @@ final class AppModel: ObservableObject {
     var finishedEvents: [EventRecord] { eventArchive.finishedEvents }
     var eventFoundPhotos: [Photo] { eventEntries.compactMap(\.photo) }
     var eventFoundNumbers: [Int] { eventEntries.compactMap { $0.photo != nil ? $0.number : nil } }
-    var eventMissingNumbers: [Int] { eventEntries.filter { $0.url == nil || $0.failed }.map(\.number) }
+    /// Números em falta (únicos, pela ordem de entrada) para não repetir o aviso quando
+    /// o mesmo número foi escrito várias vezes.
+    var eventMissingNumbers: [Int] {
+        var seen = Set<Int>()
+        var missing: [Int] = []
+        for entry in eventEntries where entry.url == nil || entry.failed {
+            if seen.insert(entry.number).inserted { missing.append(entry.number) }
+        }
+        return missing
+    }
     var eventHasPendingPhotos: Bool { eventEntries.contains { $0.url != nil && $0.photo == nil && !$0.failed } }
     var eventSelectedCount: Int { eventFoundPhotos.count }
     var eventRequestedCount: Int { eventEntries.count }
@@ -511,14 +520,15 @@ final class AppModel: ObservableObject {
 
         let urls = PhotoNumbering.resolve(numbers: numbers, inFolder: folder)
         var entries: [EventNumberEntry] = []
-        var pending: [(number: Int, url: URL)] = []
+        var pending: [(id: UUID, number: Int, url: URL)] = []
         for number in numbers {
             if let url = urls[number] {
                 if let cached = eventPhotoCache[url.standardizedFileURL.path] {
                     entries.append(EventNumberEntry(number: number, url: url, photo: cached))
                 } else {
-                    entries.append(EventNumberEntry(number: number, url: url, photo: nil))
-                    pending.append((number: number, url: url))
+                    let entry = EventNumberEntry(number: number, url: url, photo: nil)
+                    entries.append(entry)
+                    pending.append((id: entry.id, number: number, url: url))
                 }
             } else {
                 entries.append(EventNumberEntry(number: number, url: nil, photo: nil))
@@ -529,15 +539,15 @@ final class AppModel: ObservableObject {
 
         let itemsToLoad = pending
         eventLoadTask = Task { [weak self] in
-            let loaded: [(number: Int, url: URL, photo: Photo?)] = await Task.detached(priority: .userInitiated) {
+            let loaded: [(id: UUID, number: Int, url: URL, photo: Photo?)] = await Task.detached(priority: .userInitiated) {
                 itemsToLoad.map { item in
-                    (number: item.number, url: item.url, photo: PhotoLoader.makePhoto(url: item.url))
+                    (id: item.id, number: item.number, url: item.url, photo: PhotoLoader.makePhoto(url: item.url))
                 }
             }.value
             guard !Task.isCancelled, let self, generation == self.eventLoadGeneration else { return }
             var updated = self.eventEntries
             for item in loaded {
-                guard let index = updated.firstIndex(where: { $0.number == item.number }) else { continue }
+                guard let index = updated.firstIndex(where: { $0.id == item.id }) else { continue }
                 updated[index].photo = item.photo
                 updated[index].failed = (item.photo == nil)
                 if let photo = item.photo {

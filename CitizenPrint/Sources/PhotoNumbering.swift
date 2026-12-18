@@ -1,21 +1,31 @@
 import Foundation
 
 /// Uma entrada da grelha de fotografias por número: o número pedido e o ficheiro
-/// encontrado (ou `nil` quando não existe).
+/// encontrado (ou `nil` quando não existe). Cada linha escrita gera uma entrada própria,
+/// pelo que números repetidos representam cópias adicionais da mesma fotografia.
 struct EventNumberEntry: Identifiable {
+    let id: UUID
     let number: Int
     let url: URL?
     var photo: Photo?
-    var failed: Bool = false
+    var failed: Bool
 
-    var id: Int { number }
+    init(id: UUID = UUID(), number: Int, url: URL?, photo: Photo? = nil, failed: Bool = false) {
+        self.id = id
+        self.number = number
+        self.url = url
+        self.photo = photo
+        self.failed = failed
+    }
 }
 
 /// Parsing dos números e resolução para ficheiros da pasta.
 ///
 /// Regras (como no PhotoPrint, sem zeros à esquerda):
 /// - um número inteiro positivo por linha, sem espaços no meio nem prefixos/zeros à esquerda;
-///   linhas vazias ou inválidas são ignoradas e os repetidos são colapsados mantendo a ordem;
+///   linhas vazias ou inválidas são ignoradas;
+/// - números repetidos são preservados: cada ocorrência é uma cópia adicional
+///   (ex.: `101`, `101`, `102` imprime duas cópias da foto 101 e uma da 102);
 /// - um ficheiro só corresponde se o nome (sem extensão) for exactamente a representação
 ///   decimal do número (`101.jpg`, `101.JPG`; `0101.jpg` ou `IMG_0101.jpg` nunca correspondem);
 /// - procura apenas na raiz da pasta escolhida, nas extensões suportadas pelo PhotoLoader.
@@ -27,10 +37,10 @@ enum PhotoNumbering {
         "jpg", "jpeg", "png", "heic", "heif", "tif", "tiff", "bmp", "gif", "webp", "jp2"
     ]
 
-    /// Devolve os números únicos pedidos, pela ordem em que aparecem no texto.
-    /// Rejeita zeros à esquerda (`0105`), zeros, negativos, espaços internos e texto.
+    /// Devolve os números pedidos pela ordem em que aparecem no texto, incluindo repetidos
+    /// (cada repetição é uma cópia adicional). Rejeita zeros à esquerda (`0105`), zeros,
+    /// negativos, espaços internos e texto.
     static func parseNumbers(_ text: String) -> [Int] {
-        var seen = Set<Int>()
         var result: [Int] = []
         for rawLine in text.components(separatedBy: .newlines) {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -38,9 +48,7 @@ enum PhotoNumbering {
             guard line.allSatisfy({ $0.isASCII && $0.isNumber }) else { continue }
             guard line.first != "0" else { continue }
             guard let value = Int(line), value > 0 else { continue }
-            if seen.insert(value).inserted {
-                result.append(value)
-            }
+            result.append(value)
         }
         return result
     }

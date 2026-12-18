@@ -722,9 +722,10 @@ struct EventSidebarView: View {
     private var numbersSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             sectionLabel("NÚMEROS DAS FOTOS")
-            Text("Um número por linha (Enter para separar)")
+            Text("Um número por linha · repita para cópias")
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
+                .help("Cada linha é uma fotografia/cópia: escreva o mesmo número duas vezes para imprimir duas cópias dessa fotografia.")
 
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
