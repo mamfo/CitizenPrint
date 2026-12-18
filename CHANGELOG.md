@@ -1,5 +1,10 @@
 # Novidades do FotoPrint
 
+## [2.0.1] - 2026-12-18
+
+- **Renomeação automática da pasta da app em instalações antigas**: quando o Sparkle actualiza uma instalação que estava em `/Applications/CitizenPrint.app`, mantinha o nome antigo do ficheiro no Finder. Agora, ao arrancar, a FotoPrint detecta a pasta `CitizenPrint.app` em `/Applications` (ou `~/Applications`), renomeia-a para **`FotoPrint.app`**, relança a nova instância e termina a antiga; as actualizações seguintes já ficam em `FotoPrint.app`.
+- Corrigido o nome na barra de menus, janela, Definições e créditos em instalações actualizadas (o pacote passa a conter `FotoPrint.app` e executável `FotoPrint`).
+
 ## [2.0.0] - 2026-12-18
 
 - **A app passa a chamar-se FotoPrint** (anteriormente CitizenPrint): novo nome no menu, janela, Definições, painel «Acerca de», créditos, nomes dos ficheiros PDF exportados (`FotoPrint-10x15-…pdf` / `FotoPrint-15x20-…pdf`), títulos das janelas de impressão/PDF e pacote de actualização (`FotoPrint-<versão>.zip` com `FotoPrint.app`).

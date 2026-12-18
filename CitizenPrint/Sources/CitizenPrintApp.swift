@@ -3,6 +3,10 @@ import AppKit
 import Sparkle
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.relocateLegacyBundleNameIfNeeded()
+    }
+
     /// Handles images opened from Finder ("Abrir com") or dropped on the Dock icon.
     func application(_ application: NSApplication, open urls: [URL]) {
         Task { @MainActor in
@@ -12,6 +16,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    /// O Sparkle actualiza a app no próprio sítio e mantém o nome antigo da pasta
+    /// (`CitizenPrint.app`) em instalações anteriores à mudança de nome. Se a app estiver
+    /// em /Applications (ou ~/Applications) com o nome antigo, renomeia a pasta para
+    /// FotoPrint.app, relança a nova instância e termina esta.
+    private static func relocateLegacyBundleNameIfNeeded() {
+        let bundleURL = Bundle.main.bundleURL.standardizedFileURL
+        guard bundleURL.lastPathComponent == "CitizenPrint.app" else { return }
+        let parent = bundleURL.deletingLastPathComponent()
+        let homeApplications = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications", isDirectory: true)
+            .standardizedFileURL
+        let allowedParents: Set<String> = [
+            URL(fileURLWithPath: "/Applications", isDirectory: true).standardizedFileURL.path,
+            homeApplications.path
+        ]
+        guard allowedParents.contains(parent.path) else { return }
+        let fileManager = FileManager.default
+        let target = parent.appendingPathComponent("FotoPrint.app")
+        guard !fileManager.fileExists(atPath: target.path) else { return }
+        guard fileManager.isWritableFile(atPath: parent.path) else { return }
+
+        do {
+            try fileManager.moveItem(at: bundleURL, to: target)
+        } catch {
+            return
+        }
+
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: target, configuration: configuration) { _, _ in
+            DispatchQueue.main.async {
+                NSApp.terminate(nil)
+            }
+        }
     }
 }
 

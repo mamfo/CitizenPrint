@@ -1,6 +1,6 @@
 # FotoPrint
 
-> A app chamava-se **CitizenPrint**; o repositório no GitHub mantém o nome `mamfo/CitizenPrint` para preservar as actualizações e os links. O identificador interno da app (`pt.citizenprint.app`) foi mantido para continuidade das actualizações Sparkle, preferências e licenças; os dados antigos em `~/Library/Application Support/CitizenPrint` são migrados automaticamente para `~/Library/Application Support/FotoPrint` na primeira execução.
+> A app chamava-se **CitizenPrint**; o repositório no GitHub mantém o nome `mamfo/CitizenPrint` para preservar as actualizações e os links. O identificador interno da app (`pt.citizenprint.app`) foi mantido para continuidade das actualizações Sparkle, preferências e licenças; os dados antigos em `~/Library/Application Support/CitizenPrint` são migrados automaticamente para `~/Library/Application Support/FotoPrint` na primeira execução. Em instalações antigas actualizadas via Sparkle (que actualiza no próprio sítio e mantém o nome antigo da pasta), a app renomeia automaticamente `/Applications/CitizenPrint.app` para `/Applications/FotoPrint.app`, relança-se e termina a instância antiga.
 
 **Um produto [mamfo.net](https://mamfo.net) Software** — a identidade visual da app usa a marca mamfo.net (símbolo em gradiente azul → laranja com o «M» branco) no ícone, na barra lateral, nas Definições, no painel «Acerca de» e na Ajuda.
 
