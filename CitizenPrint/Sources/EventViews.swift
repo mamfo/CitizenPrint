@@ -678,19 +678,45 @@ struct EventSidebarView: View {
                 .lineLimit(2)
                 .truncationMode(.middle)
                 .help(model.eventFolderURL?.path ?? "Escolha a pasta com as fotografias numeradas")
-            Button {
-                model.chooseEventFolder()
-            } label: {
-                Label("Selecionar pasta…", systemImage: "folder")
-                    .font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 6) {
+                Button {
+                    model.chooseEventFolder()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "folder")
+                        Text("Selecionar pasta…")
+                            .lineLimit(1)
+                    }
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color.brand)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 7)
                     .padding(.vertical, 5)
                     .background(Capsule().fill(Color.brand.opacity(0.11)))
                     .overlay(Capsule().strokeBorder(Color.brand.opacity(0.20), lineWidth: 1))
                     .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Escolhe a pasta com as fotografias numeradas (ex.: 101.jpg)")
+
+                Button {
+                    model.requestRenameEventPhotos()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "number")
+                        Text("Renomear fotos…")
+                            .lineLimit(1)
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.brand)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.brand.opacity(0.11)))
+                    .overlay(Capsule().strokeBorder(Color.brand.opacity(0.20), lineWidth: 1))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Renomeia as fotografias da pasta, por ordem de nome, para 1.jpg, 2.jpg… (sem zeros à esquerda)")
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.top, 9)

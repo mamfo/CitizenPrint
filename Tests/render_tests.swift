@@ -671,6 +671,78 @@ enum RenderTests {
         check(folderResolved[301]?.lastPathComponent == "301.jpg", "pasta: prefere .jpg a .jpeg")
         check(folderResolved[305]?.lastPathComponent == "305.heic", "pasta: resolve HEIC")
 
+        // 10b. Renomear fotografias para números (ordem natural, sem zeros à esquerda) -----------
+        section("10b. Renomear fotografias para números")
+        let renameDir = outputDir.appendingPathComponent("renomear-fotos", isDirectory: true)
+        let renameSub = renameDir.appendingPathComponent("sub", isDirectory: true)
+        try FileManager.default.createDirectory(at: renameSub, withIntermediateDirectories: true)
+        try Data("A".utf8).write(to: renameDir.appendingPathComponent("foto 1.png"))
+        try Data("B".utf8).write(to: renameDir.appendingPathComponent("foto 2.jpg"))
+        try Data("C".utf8).write(to: renameDir.appendingPathComponent("foto 10.JPG"))
+        try Data("X".utf8).write(to: renameDir.appendingPathComponent("nota.txt"))
+        try Data("Y".utf8).write(to: renameSub.appendingPathComponent("foto 3.jpg"))
+
+        let toRename = PhotoRenamer.imageFiles(in: renameDir)
+        check(toRename.map(\.lastPathComponent) == ["foto 1.png", "foto 2.jpg", "foto 10.JPG"], "renomear: ordena por nome natural (1, 2, 10) e ignora .txt e subpastas")
+        let firstRename = try! PhotoRenamer.rename(files: toRename, start: 1)
+        check(firstRename.renamedCount == 3 && firstRename.firstNumber == 1 && firstRename.lastNumber == 3, "renomear: resultado 3 ficheiros (1…3)")
+        check(firstRename.files.map(\.lastPathComponent) == ["1.png", "2.jpg", "3.JPG"], "renomear: nomes 1.png, 2.jpg, 3.JPG sem zeros à esquerda (mantém extensão)")
+        let afterRenameNames = (try? FileManager.default.contentsOfDirectory(atPath: renameDir.path)) ?? []
+        check(!afterRenameNames.contains("foto 1.png") && !afterRenameNames.contains("foto 2.jpg") && !afterRenameNames.contains("foto 10.JPG"), "renomear: nomes originais substituídos")
+        check(afterRenameNames.contains("nota.txt"), "renomear: ficheiros não suportados ficam intactos")
+        check(FileManager.default.fileExists(atPath: renameSub.appendingPathComponent("foto 3.jpg").path), "renomear: fotografias em subpastas ficam intactas")
+        check(!afterRenameNames.contains(where: { $0.hasPrefix(".citizenprint-rename-") }), "renomear: não ficam ficheiros temporários")
+        check((try? String(contentsOf: renameDir.appendingPathComponent("1.png"), encoding: .utf8)) == "A", "renomear: 1.png corresponde à primeira foto (conteúdo A)")
+        check((try? String(contentsOf: renameDir.appendingPathComponent("2.jpg"), encoding: .utf8)) == "B", "renomear: 2.jpg corresponde à segunda foto (conteúdo B)")
+        check((try? String(contentsOf: renameDir.appendingPathComponent("3.JPG"), encoding: .utf8)) == "C", "renomear: 3.JPG corresponde à terceira foto (conteúdo C)")
+        let renameNumbers = PhotoNumbering.resolve(numbers: [1, 2, 3], inFolder: renameDir)
+        check(renameNumbers[1]?.lastPathComponent == "1.png" && renameNumbers[2]?.lastPathComponent == "2.jpg" && renameNumbers[3]?.lastPathComponent == "3.JPG", "renomear: os ficheiros renomeados são logo encontrados pelo modo Evento")
+        let secondRename = try! PhotoRenamer.rename(files: firstRename.files, start: 101)
+        check(secondRename.files.map(\.lastPathComponent) == ["101.png", "102.jpg", "103.JPG"], "renomear: segundo passo começa em 101 (101.png…103.JPG)")
+        check(secondRename.lastNumber == 103, "renomear: último número 103")
+
+        // Troca de números sem colisão (2.jpg e 3.jpg → 1.jpg e 2.jpg)
+        let swapDir = outputDir.appendingPathComponent("renomear-troca", isDirectory: true)
+        try FileManager.default.createDirectory(at: swapDir, withIntermediateDirectories: true)
+        try Data("B".utf8).write(to: swapDir.appendingPathComponent("2.jpg"))
+        try Data("C".utf8).write(to: swapDir.appendingPathComponent("3.jpg"))
+        let swapped = try! PhotoRenamer.rename(files: PhotoRenamer.imageFiles(in: swapDir), start: 1)
+        check(swapped.files.map(\.lastPathComponent) == ["1.jpg", "2.jpg"], "renomear: 2.jpg/3.jpg passam a 1.jpg/2.jpg")
+        check((try? String(contentsOf: swapDir.appendingPathComponent("1.jpg"), encoding: .utf8)) == "B" && (try? String(contentsOf: swapDir.appendingPathComponent("2.jpg"), encoding: .utf8)) == "C", "renomear: conteúdos seguem a ordem original sem se sobrescreverem")
+        check(!FileManager.default.fileExists(atPath: swapDir.appendingPathComponent("3.jpg").path), "renomear: 3.jpg antigo desapareceu")
+
+        // Erros: início inválido, sem imagens, conflito com pasta existente, pastas diferentes
+        do {
+            _ = try PhotoRenamer.rename(files: toRename, start: 0)
+            check(false, "renomear: início 0 devia falhar")
+        } catch let error as PhotoRenameError {
+            check(error == .invalidStart, "renomear: início 0 é recusado")
+        } catch { check(false, "renomear: erro inesperado com início 0") }
+        do {
+            _ = try PhotoRenamer.rename(files: [], start: 1)
+            check(false, "renomear: lista vazia devia falhar")
+        } catch let error as PhotoRenameError {
+            check(error == .noImages, "renomear: lista vazia é recusada")
+        }
+        let conflictDir = outputDir.appendingPathComponent("renomear-conflito", isDirectory: true)
+        try FileManager.default.createDirectory(at: conflictDir.appendingPathComponent("1.jpg"), withIntermediateDirectories: true)
+        try Data("Z".utf8).write(to: conflictDir.appendingPathComponent("foto.jpg"))
+        let conflictFiles = PhotoRenamer.imageFiles(in: conflictDir)
+        check(conflictFiles.map(\.lastPathComponent) == ["foto.jpg"], "renomear: pasta chamada 1.jpg não é tratada como fotografia")
+        do {
+            _ = try PhotoRenamer.rename(files: conflictFiles, start: 1)
+            check(false, "renomear: conflito com pasta 1.jpg devia falhar")
+        } catch let error as PhotoRenameError {
+            check(error == .targetConflict("1.jpg"), "renomear: conflito com 1.jpg é detectado")
+        } catch { check(false, "renomear: erro inesperado no conflito") }
+        check(FileManager.default.fileExists(atPath: conflictDir.appendingPathComponent("foto.jpg").path) && (try? String(contentsOf: conflictDir.appendingPathComponent("foto.jpg"), encoding: .utf8)) == "Z", "renomear: em caso de conflito o original fica intacto")
+        do {
+            _ = try PhotoRenamer.rename(files: [conflictDir.appendingPathComponent("foto.jpg"), renameDir.appendingPathComponent("101.png")], start: 1)
+            check(false, "renomear: pastas diferentes deviam falhar")
+        } catch let error as PhotoRenameError {
+            check(error == .differentFolders, "renomear: fotografias de pastas diferentes são recusadas")
+        } catch { check(false, "renomear: erro inesperado com pastas diferentes") }
+
         // 11. Eventos: arquivo, totais e exportação ---------------------------------------------
         section("11. Eventos: contagem de fotografias e exportação")
         let eventsURL = outputDir.appendingPathComponent("eventos-teste.json")

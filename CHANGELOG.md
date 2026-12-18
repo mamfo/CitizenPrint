@@ -1,5 +1,12 @@
 # Novidades do CitizenPrint
 
+## [1.10.0] - 2026-12-18
+
+- **Renomear fotos para números** no modo Evento: botão **Renomear fotos…** na secção *Pasta das fotografias* que renomeia os ficheiros de imagem originais da pasta, por ordem natural do nome, para números sequenciais sem zeros à esquerda (`1.jpg`, `2.jpg`, …), mantendo a extensão e com número inicial configurável (por exemplo `1` ou `101`).
+- Renomeação em duas fases (sem sobrescrever): valida pastas diferentes, conflitos com ficheiros/pastas existentes e ficheiros não suportados/subpastas (que ficam intactos), pede confirmação e limpa os números escritos após renomear para evitar seleccionar os ficheiros errados.
+- O restante fluxo PhotoPrint fica confirmado no modo Evento: escolher pasta, escrever os números das fotografias escolhidas por cliente, imprimir com confirmação, guardar o registo dos números/hora/total no histórico e no total do evento, duplo clique para repetir e exportação de totais no fim.
+- **363 testes automáticos** (22 novos para a renomeação: ordem natural, extensões, números iniciais sem zeros à esquerda, colisões/troca de nomes sem perda, conflitos, pastas diferentes e ficheiros ignorados).
+
 ## [1.9.0] - 2026-12-18
 
 - **Novo ícone da app**, mais adequado ao programa: uma folha 15×20 cm com **duas fotografias 10×15 cm lado a lado** (cena de fim de tarde e cena costeira), a **linha tracejada laranja de corte** entre as duas e a frente escura de uma **impressora fotográfica** com a ranhura de saída do papel, o «M» mamfo.net e uma luz de estado laranja, sobre o gradiente azul → laranja da marca.

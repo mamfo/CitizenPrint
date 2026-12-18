@@ -426,6 +426,77 @@ final class AppModel: ObservableObject {
         refreshEventSelection()
     }
 
+    /// Renomeia as fotografias da pasta actual, por ordem de nome, para 1.jpg, 2.jpg, …
+    /// (sem zeros à esquerda; extensão original mantida). Pede confirmação e o número inicial.
+    func requestRenameEventPhotos() {
+        guard LicenseManager.shared.isLicensed else {
+            showLicenseRequired("O modo Evento está disponível apenas com uma licença activa. Ative a licença nas Definições (⌘,).")
+            return
+        }
+        guard let folder = eventFolderURL else {
+            alert = .error(
+                title: "Sem pasta selecionada",
+                message: "Escolha primeiro a pasta das fotografias antes de as renomear."
+            )
+            return
+        }
+        let files = PhotoRenamer.imageFiles(in: folder)
+        guard !files.isEmpty else {
+            alert = .error(
+                title: "Sem fotografias para renomear",
+                message: "Não foram encontradas imagens suportadas na pasta «\(folder.lastPathComponent)»."
+            )
+            return
+        }
+
+        let nsAlert = NSAlert()
+        nsAlert.messageText = "Renomear fotografias para números"
+        nsAlert.informativeText = "Serão renomeadas \(files.count == 1 ? "1 fotografia" : "\(files.count) fotografias") em «\(folder.lastPathComponent)», por ordem de nome, para números sequenciais sem zeros à esquerda (ex.: 1.jpg, 2.jpg, …). Os nomes originais são substituídos e os números escritos são limpos."
+        nsAlert.alertStyle = .warning
+        nsAlert.addButton(withTitle: "Renomear")
+        nsAlert.addButton(withTitle: "Cancelar")
+
+        let startField = NSTextField(frame: NSRect(x: 112, y: 4, width: 108, height: 24))
+        startField.stringValue = "1"
+        startField.alignment = .right
+        startField.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+        startField.placeholderString = "1"
+        let startLabel = NSTextField(labelWithString: "Começar no número:")
+        startLabel.frame = NSRect(x: 0, y: 8, width: 106, height: 18)
+        startLabel.font = .systemFont(ofSize: 12)
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 230, height: 32))
+        accessory.addSubview(startLabel)
+        accessory.addSubview(startField)
+        nsAlert.accessoryView = accessory
+        nsAlert.window.initialFirstResponder = startField
+
+        guard nsAlert.runModal() == .alertFirstButtonReturn else { return }
+
+        let startText = startField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !startText.isEmpty,
+              startText.allSatisfy({ $0.isASCII && $0.isNumber }),
+              startText.first != "0",
+              let start = Int(startText), start >= 1 else {
+            alert = .error(
+                title: "Número inicial inválido",
+                message: "Indique um número inteiro positivo, sem zeros à esquerda (por exemplo 1 ou 101)."
+            )
+            return
+        }
+
+        do {
+            let result = try PhotoRenamer.rename(files: files, start: start)
+            eventNumbersText = ""
+            eventPhotoCache.removeAll()
+            refreshEventSelection()
+            showToast(result.renamedCount == 1
+                      ? "1 fotografia renomeada para \(result.firstNumber)."
+                      : "\(result.renamedCount) fotografias renomeadas para \(result.firstNumber)…\(result.lastNumber).")
+        } catch {
+            alert = .error(title: "Não foi possível renomear as fotografias", message: error.localizedDescription)
+        }
+    }
+
     /// Relê os números e a pasta, actualiza a grelha e carrega as miniaturas em segundo plano.
     private func refreshEventSelection() {
         eventLoadTask?.cancel()

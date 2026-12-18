@@ -48,6 +48,7 @@ O driver macOS da Citizen para a CY-02 (`CY.ppd`, versão 1.0.2) tem **papéis d
 - **Modo Evento (fotografias por número)**: alternável com o modo Fotografias no topo da barra lateral (requer licença activa):
   - iniciar um evento com nome — todas as fotografias impressas ficam registadas no total desse evento; terminar o evento grava os totais num ficheiro **CSV** ou **JSON** (pronto para folha de cálculo ou futura integração CRM) e arquiva o evento em `~/Library/Application Support/CitizenPrint/eventos.json`;
   - escolher a pasta das fotografias numeradas e escrever os números (um por linha; linhas inválidas e repetidos são ignorados);
+  - **Renomear fotos…** renomeia os ficheiros originais dessa pasta, por ordem natural do nome, para números sequenciais sem zeros à esquerda (`1.jpg`, `2.jpg`, …), com número inicial configurável, mantendo as extensões; é pedida confirmação antes de alterar os nomes e os números escritos são limpos;
   - correspondência **exacta** pelo número inteiro sem zeros à esquerda nem prefixos: `101.jpg`, `101.JPG`, `101.jpeg`… correspondem a `101`; `0101.jpg` ou `IMG_0101.jpg` **não** correspondem; a procura é feita na raiz da pasta nas extensões suportadas;
   - grelha central com as fotografias encontradas e as que faltam assinaladas a vermelho, contagem `N de M fotografia(s) seleccionadas` e lista de números em falta;
   - painel *Fotos Impressas* com o histórico do evento (`Fotos | Hora | Total`), total impresso, apagar registo individual, *Eliminar registos* com confirmação e duplo clique para repor os números no editor;
@@ -99,7 +100,7 @@ Testes automáticos do motor de composição (sem interface gráfica):
 ./Tests/run_tests.sh
 ```
 
-Correm **341 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos, números/ficheiros do modo Evento, arquivo e exportação CSV/JSON de eventos, validação de licenças Ed25519 e bloqueio ao número de série do Mac, modo limitado) e gravam imagens de verificação em `build/test-output/`.
+Correm **363 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos, números/ficheiros do modo Evento, renomeação de fotografias para números incluindo colisões e erros, arquivo e exportação CSV/JSON de eventos, validação de licenças Ed25519 e bloqueio ao número de série do Mac, modo limitado) e gravam imagens de verificação em `build/test-output/`.
 
 ---
 
@@ -124,9 +125,11 @@ Correm **341 verificações** (emparelhamento, disposição automática, folha i
 
 1. Escolha **Eventos** no seletor no topo da barra lateral (requer licença activa).
 2. No início do trabalho, escreva o nome do evento e clique **Iniciar evento**. O evento fica activo e todos os registos de impressão são contados no seu total.
-3. Clique **Selecionar pasta…** e escolha a pasta com as fotografias numeradas na raiz (por exemplo `101.jpg`, `102.JPG`, `103.png`). Não são aceites zeros à esquerda nem prefixos: `0101.jpg` e `IMG_0101.jpg` não correspondem a `101`.
-4. Escreva os números das fotografias, um por linha. A grelha mostra as encontradas com miniatura e as que faltam a vermelho; a barra lateral indica os números em falta e o resumo `N de M fotografia(s) seleccionadas`.
-5. Clique **Imprimir N fotos** (ou `⌘P`), confirme o alerta e conclua o diálogo de impressão. A impressão fica registada no histórico do evento (painel direito) só depois de confirmada; os números são limpos para o cliente seguinte.
+3. Clique **Selecionar pasta…** e escolha a pasta com as fotografias na raiz.
+   - Se os ficheiros tiverem nomes de câmara (por exemplo `IMG_0001.JPG`, `IMG_0002.JPG`…), clique **Renomear fotos…**, indique o número inicial (por exemplo `1` ou `101`) e confirme. A app renomeia os originais dessa pasta, por ordem natural do nome, para `1.jpg`, `2.jpg`, … sem zeros à esquerda (mantendo a extensão); depois escreva os números.
+   - Se já estiverem numerados, não é preciso renomear. Não são aceites zeros à esquerda nem prefixos: `0101.jpg` e `IMG_0101.jpg` não correspondem a `101`.
+4. Escreva os números das fotografias escolhidas, um por linha. A grelha mostra as encontradas com miniatura e as que faltam a vermelho; a barra lateral indica os números em falta e o resumo `N de M fotografia(s) seleccionadas`.
+5. Clique **Imprimir** (ou `⌘P`), confirme o alerta e conclua o diálogo de impressão. A impressão fica registada no histórico do evento (painel direito) só depois de confirmada — com os números escolhidos, hora e total — e os números são limpos para o cliente seguinte.
 6. O painel **Fotos Impressas** permite duplo clique para repor os números de um registo no editor, apagar um registo individual ou *Eliminar registos* (com confirmação).
 7. No fim, clique **Terminar evento…** e confirme. Escolha onde guardar os totais e o formato (CSV ou JSON). O evento é então fechado e arquivado.
 
@@ -238,7 +241,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │       ├── LicenseManager.swift    # número de série do Mac (IOKit), activação e persistência da licença
 │       ├── Models.swift            # Photo, Sheet, SheetBuilder, PrintPage/PrintPageBuilder (páginas 4×6″/6×8″)
 │       ├── PhotoLoader.swift       # carregamento com EXIF, miniaturas, cache de impressão
-│       ├── PhotoNumbering.swift    # parsing de números e resolução exacta para ficheiros da pasta
+│       ├── PhotoNumbering.swift    # parsing/resolução de números e renomeação exacta para 1.jpg, 2.jpg…
 │       ├── EventModels.swift       # eventos, histórico de impressões, arquivo eventos.json, exportação CSV/JSON
 │       ├── SheetRenderer.swift     # composição Core Graphics (tiras virtuais, páginas individuais, rotação, 600 dpi)
 │       ├── PDFExporter.swift       # exportação PDF (uma página por fotografia impressa)
@@ -257,7 +260,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── license.sh               # utilitário local de licenças (compila/corre license_tool.swift)
 │   └── license_tool.swift       # keygen / issue / inspect de licenças Ed25519
 ├── Tests/
-│   ├── render_tests.swift       # 341 verificações do motor, eventos e licenças
+│   ├── render_tests.swift       # 363 verificações do motor, eventos, renomeação e licenças
 │   └── run_tests.sh
 ├── vendor/                      # (gerado, ignorado pelo git) Sparkle.framework + ferramentas
 └── dist/                        # (gerado, ignorado pelo git) CitizenPrint.app
@@ -283,7 +286,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - O mesmo ficheiro não é adicionado duas vezes à lista (fotografias repetidas são ignoradas com aviso).
 - Fechar a janela termina a app; a lista de fotos e os números por escrever não são guardados entre sessões (as preferências, a pasta do evento, o evento activo/arquivado em `eventos.json`, a licença e a configuração de impressão são).
 - **Licenciamento:** o bloqueio da licença baseia-se na assinatura Ed25519 e no número de série do Mac, verificado offline; não há validação online nem revogação remota. A app é distribuída com assinatura *ad-hoc* (código aberto), pelo que a protecção é dissuasora e adequada a clientes normais, não contra engenharia inversa determinada. A chave privada de licenciamento nunca deve ser commitada; guarde uma cópia de segurança em `~/.config/citizenprint/license_ed25519_key`.
-- **Modo Evento:** os números são procurados apenas na raiz da pasta escolhida, em nomes exactamente numéricos sem zeros à esquerda nem prefixos (`101.jpg` sim; `0101.jpg`/`IMG_0101.jpg` não). A correspondência de extensões segue a ordem de preferência (`jpg`, `jpeg`, `png`, `heic`, `heif`, `tif`, `tiff`, `bmp`, `gif`, `webp`, `jp2`). O evento activo e os eventos terminados ficam em `~/Library/Application Support/CitizenPrint/eventos.json`; o ficheiro de totais só é gravado quando termina o evento.
+- **Modo Evento:** os números são procurados apenas na raiz da pasta escolhida, em nomes exactamente numéricos sem zeros à esquerda nem prefixos (`101.jpg` sim; `0101.jpg`/`IMG_0101.jpg` não). A correspondência de extensões segue a ordem de preferência (`jpg`, `jpeg`, `png`, `heic`, `heif`, `tif`, `tiff`, `bmp`, `gif`, `webp`, `jp2`). **Renomear fotos…** altera os nomes originais dos ficheiros de imagem na raiz da pasta (ignora outras extensões e subpastas), por ordem natural do nome, para números sequenciais a partir do número escolhido, mantendo a extensão; usa uma renomeação em duas fases (sem sobrescrever ficheiros) e para imediatamente se houver conflito com um ficheiro/pasta externo. A operação não tem «desfazer» — faça cópia se precisar dos nomes originais. O evento activo e os eventos terminados ficam em `~/Library/Application Support/CitizenPrint/eventos.json`; o ficheiro de totais só é gravado quando termina o evento.
 - A assinatura da app é *ad-hoc* (sem conta Apple Developer). O Sparkle aceita actualizações autenticadas por EdDSA; se a app for instalada noutro Mac, poderá ser necessário abrir com *botão direito → Abrir* na primeira vez.
 - O repositório tem de continuar **público** para que o feed e os downloads das releases funcionem sem credenciais nas apps instaladas.
 - Papel e fita recomendados: mídia genuína Citizen **CY-MS68-A5** (rolo de 6″, 15×20 cm, 350 folhas 15×20 cm ou 700 fotos 4×6″ por rolo) — com esta app dá até 700 fotos 10×15 cm por rolo (duas por cada folha 15×20 cm).
