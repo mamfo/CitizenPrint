@@ -411,12 +411,25 @@ struct EventHistoryPanel: View {
 
     private func historyRow(_ record: EventPrintRecord) -> some View {
         HStack(spacing: 6) {
-            Text(record.numbers.map(String.init).joined(separator: ","))
-                .font(.system(size: 11.5, design: .monospaced))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help(record.numbers.map(String.init).joined(separator: ", "))
+            HStack(spacing: 4) {
+                Text(record.numbers.map(String.init).joined(separator: ","))
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(record.numbers.map(String.init).joined(separator: ", "))
+                if record.isSimulated {
+                    Text("simulada")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(Color.brandOrange)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.brandOrange.opacity(0.13)))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .help("Registo de teste (impressão simulada, não enviada para a impressora)")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(EventTimeFormat.time.string(from: record.date))
                 .font(.system(size: 10.5, design: .monospaced))
                 .foregroundStyle(.secondary)
@@ -798,13 +811,15 @@ struct EventSidebarView: View {
         let found = model.eventSelectedCount
         let requested = model.eventRequestedCount
         let canPrint = license.isLicensed && model.activeEvent != nil && found > 0 && !model.eventHasPendingPhotos
+        let canSimulate = license.isLicensed && model.activeEvent != nil && found > 0 && !model.eventHasPendingPhotos
         return VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 if requested > 0 {
                     Text("\(found) de \(requested) fotografia(s) seleccionadas")
                         .font(.system(size: 11.5, weight: .semibold))
                         .monospacedDigit()
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 } else {
                     Text(model.activeEvent == nil ? "Sem evento activo" : "Sem fotografias seleccionadas")
                         .font(.system(size: 11.5, weight: .semibold))
@@ -812,6 +827,23 @@ struct EventSidebarView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                Button {
+                    model.requestSimulatedPrint()
+                } label: {
+                    Text("Simular impressão")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(Color.brandOrange)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.brandOrange.opacity(0.12)))
+                        .overlay(Capsule().strokeBorder(Color.brandOrange.opacity(0.22), lineWidth: 1))
+                        .contentShape(Capsule())
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .buttonStyle(.plain)
+                .disabled(!canSimulate)
+                .opacity(canSimulate ? 1 : 0.4)
+                .help("Impressão simulada para teste: regista as fotos actuais no evento e no histórico sem enviar nada para a impressora")
             }
 
             Button {

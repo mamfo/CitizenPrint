@@ -12,6 +12,7 @@ enum AppAlert: Identifiable {
     case pdfExported(url: URL, pagesDescription: String)
     case licenseRequired(message: String)
     case confirmEventPrint(count: Int)
+    case confirmSimulatedPrint(count: Int, eventName: String)
     case confirmFinishEvent(name: String, totalPhotos: Int)
     case confirmClearEventHistory(eventName: String)
     case eventExported(url: URL, eventName: String, totalPhotos: Int)
@@ -22,6 +23,7 @@ enum AppAlert: Identifiable {
         case .pdfExported(let url, _): return "pdf|\(url.path)"
         case .licenseRequired(let message): return "license|\(message)"
         case .confirmEventPrint(let count): return "confirmPrint|\(count)"
+        case .confirmSimulatedPrint(let count, let name): return "confirmSimulated|\(name)|\(count)"
         case .confirmFinishEvent(let name, let totalPhotos): return "confirmFinish|\(name)|\(totalPhotos)"
         case .confirmClearEventHistory(let name): return "clearHistory|\(name)"
         case .eventExported(let url, _, _): return "eventExported|\(url.path)"
@@ -727,6 +729,54 @@ final class AppModel: ObservableObject {
         showToast(numbers.count == 1
                   ? "1 foto registada no evento «\(event.name)»."
                   : "\(numbers.count) fotos registadas no evento «\(event.name)».")
+    }
+
+    /// Pede confirmação para registar uma impressão simulada (teste, sem enviar para a impressora).
+    func requestSimulatedPrint() {
+        guard LicenseManager.shared.isLicensed else {
+            showLicenseRequired("O modo Evento está disponível apenas com uma licença activa. Ative a licença nas Definições (⌘,).")
+            return
+        }
+        guard let event = activeEvent else {
+            alert = .error(title: "Sem evento activo", message: "Inicie um evento na barra lateral antes de registar a impressão simulada.")
+            return
+        }
+        guard !eventHasPendingPhotos else { return }
+        let foundCount = eventSelectedCount
+        guard foundCount > 0 else {
+            alert = .error(title: "Sem fotografias para simular", message: "Escolha a pasta das fotografias e introduza números que existam nessa pasta.")
+            return
+        }
+        alert = .confirmSimulatedPrint(count: foundCount, eventName: event.name)
+    }
+
+    /// Regista no evento as fotografias encontradas como uma impressão simulada (teste).
+    /// Não abre o diálogo de impressão nem envia nada para a impressora; o registo fica
+    /// marcado como simulado no histórico e na exportação JSON.
+    func confirmSimulatedPrint() {
+        let numbers = eventFoundNumbers
+        guard !numbers.isEmpty, let event = activeEvent else { return }
+        let previous = eventArchive
+        var updated = eventArchive
+        do {
+            _ = try updated.appendPrint(numbers: numbers, simulated: true)
+        } catch {
+            alert = .error(title: "Não foi possível registar a impressão simulada", message: error.localizedDescription)
+            return
+        }
+        do {
+            try eventStore.save(updated)
+        } catch {
+            eventArchive = previous
+            alert = .error(title: "Não foi possível guardar o evento", message: error.localizedDescription)
+            return
+        }
+        eventArchive = updated
+        eventNumbersText = ""
+        refreshEventSelection()
+        showToast(numbers.count == 1
+                  ? "1 foto registada como impressão simulada no evento «\(event.name)»."
+                  : "\(numbers.count) fotos registadas como impressão simulada no evento «\(event.name)».")
     }
 
     func refillEventNumbers(from print: EventPrintRecord) {

@@ -56,6 +56,18 @@ struct CitizenPrintApp: App {
                     (model.workspaceMode == .photos ? model.photos.isEmpty : model.eventSelectedCount == 0)
                     || model.isExporting
                 )
+
+                Divider()
+
+                Button("Simular Impressão (teste)…") {
+                    model.requestSimulatedPrint()
+                }
+                .disabled(
+                    model.workspaceMode != .event
+                    || model.activeEvent == nil
+                    || model.eventSelectedCount == 0
+                    || model.eventHasPendingPhotos
+                )
             }
             CommandGroup(after: .toolbar) {
                 Divider()

@@ -34,14 +34,19 @@ struct EventPrintRecord: Codable, Identifiable, Equatable {
     let id: UUID
     var date: Date
     var numbers: [Int]
+    /// `true` quando o registo foi criado pelo modo de teste «impressão simulada»
+    /// (não foi enviado nada para a impressora). `nil`/`false` = impressão real.
+    var simulated: Bool?
 
-    init(id: UUID = UUID(), date: Date = Date(), numbers: [Int]) {
+    init(id: UUID = UUID(), date: Date = Date(), numbers: [Int], simulated: Bool = false) {
         self.id = id
         self.date = date
         self.numbers = numbers
+        self.simulated = simulated ? true : nil
     }
 
     var total: Int { numbers.count }
+    var isSimulated: Bool { simulated == true }
 }
 
 /// Sessão de um evento: nome, início, fim (quando terminado) e registos de impressão.
@@ -116,9 +121,9 @@ struct EventArchive: Codable, Equatable {
     }
 
     @discardableResult
-    mutating func appendPrint(numbers: [Int], at date: Date = Date()) throws -> EventPrintRecord {
+    mutating func appendPrint(numbers: [Int], at date: Date = Date(), simulated: Bool = false) throws -> EventPrintRecord {
         guard let index = activeIndex else { throw EventArchiveError.noActiveEvent }
-        let record = EventPrintRecord(date: date, numbers: numbers)
+        let record = EventPrintRecord(date: date, numbers: numbers, simulated: simulated)
         events[index].prints.append(record)
         return record
     }
@@ -223,6 +228,7 @@ enum EventExporter {
             var id: String
             var data: String
             var numeros: [Int]
+            var simulada: Bool?
         }
 
         var schema: String
@@ -245,7 +251,12 @@ enum EventExporter {
             total_fotos: event.totalPhotos,
             total_impressoes: event.totalPrintSessions,
             impressoes: event.prints.map {
-                .init(id: $0.id.uuidString, data: isoString($0.date), numeros: $0.numbers)
+                .init(
+                    id: $0.id.uuidString,
+                    data: isoString($0.date),
+                    numeros: $0.numbers,
+                    simulada: $0.isSimulated ? true : nil
+                )
             }
         )
     }

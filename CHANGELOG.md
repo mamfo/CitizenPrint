@@ -1,5 +1,12 @@
 # Novidades do CitizenPrint
 
+## [1.13.0] - 2026-12-18
+
+- **Impressão simulada (teste)** no modo Evento: botão **Simular impressão** na barra lateral (e *Ficheiro → Simular Impressão (teste)…*) que regista as fotografias escolhidas no evento e no histórico **sem abrir o diálogo de impressão nem enviar nada para a impressora**.
+- Pede confirmação, conta para o total do evento (incluindo cópias repetidas) e aparece no histórico com a etiqueta laranja `simulada`; pode ser apagada com o lixo ou *Eliminar registos*.
+- A exportação JSON identifica as entradas simuladas com `"simulada": true`; os totais CSV continuam a incluir todas as fotografias (reais e simuladas). Ficheiros `eventos.json` antigos sem o campo `simulated` continuam compatíveis.
+- **401 testes automáticos** (8 novos para impressões simuladas: marcação, totais, exportação JSON/CSV e compatibilidade com arquivos antigos).
+
 ## [1.12.0] - 2026-12-18
 
 - **Cópias repetidas na lista de números**: o cliente pode pedir 2 ou mais cópias da mesma fotografia; escrever o mesmo número várias vezes (ex.: `101`, `101`, `102`) passa a ser aceite e cada linha conta como uma fotografia/cópia adicional, pela ordem escrita.

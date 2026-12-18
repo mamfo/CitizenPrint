@@ -855,6 +855,10 @@ enum RenderTests {
         check(archive.activeEvent?.totalPhotos == 6, "eventos: total soma cópias repetidas (2+1+3 = 6)")
         check(archive.deletePrint(id: duplicateRecord.id) == true, "eventos: apaga registo com cópias repetidas")
         check(archive.activeEvent?.totalPhotos == 3, "eventos: total volta a 3 depois de apagar as cópias")
+        let simRecord = try! archive.appendPrint(numbers: [103, 103], at: t0.addingTimeInterval(27), simulated: true)
+        check(simRecord.isSimulated && simRecord.simulated == true && simRecord.total == 2, "eventos: impressão simulada fica marcada e conta 2 fotos")
+        check(archive.activeEvent?.totalPhotos == 5, "eventos: total inclui a impressão simulada (3+2 = 5)")
+        check(archive.deletePrint(id: simRecord.id) == true && archive.activeEvent?.totalPhotos == 3, "eventos: apagar impressão simulada repõe o total")
         check(archive.deletePrint(id: UUID()) == false, "eventos: apagar registo inexistente devolve false")
         check(archive.deletePrint(id: print1.id) == true, "eventos: apaga registo existente")
         check(archive.activeEvent?.totalPhotos == 1, "eventos: total actualiza depois de apagar registo")
@@ -916,6 +920,26 @@ enum RenderTests {
         check(duplicateEvent.totalPhotos == 3, "exportação: total do evento com cópias repetidas é 3")
         check(EventExporter.jsonDocument(for: duplicateEvent).impressoes[0].numeros == [101, 101, 102], "exportação JSON: preserva as cópias repetidas nos números")
         check(EventExporter.csv(for: duplicateEvent).hasSuffix(",3,1\n"), "exportação CSV: total_fotos 3 e total_impressoes 1 com cópias repetidas")
+        let simulatedEvent = EventRecord(
+            name: "Teste simulado",
+            startedAt: t0,
+            endedAt: endedDate,
+            prints: [
+                EventPrintRecord(date: t0.addingTimeInterval(60), numbers: [101, 102], simulated: false),
+                EventPrintRecord(date: t0.addingTimeInterval(120), numbers: [103, 103], simulated: true)
+            ]
+        )
+        check(simulatedEvent.totalPhotos == 4 && simulatedEvent.prints[1].isSimulated && !simulatedEvent.prints[0].isSimulated, "exportação: evento com impressão simulada conta as 4 fotos e distingue os registos")
+        let simDoc = EventExporter.jsonDocument(for: simulatedEvent)
+        check(simDoc.impressoes[0].simulada == nil && simDoc.impressoes[1].simulada == true, "exportação JSON: marca apenas a impressão simulada com simulada:true")
+        let simJSONText = String(data: try! EventExporter.jsonData(for: simulatedEvent), encoding: .utf8) ?? ""
+        check(simJSONText.contains("\"simulada\" : true") && simJSONText.contains("\"total_fotos\" : 4"), "exportação JSON: inclui simulada:true e o total com as fotos simuladas")
+        check(EventExporter.csv(for: simulatedEvent).hasSuffix(",4,2\n"), "exportação CSV: totais incluem as fotos simuladas (4 fotos, 2 sessões)")
+        let oldArchiveJSON = """
+        {"events":[{"id":"11111111-2222-3333-4444-555555555555","name":"Antigo","startedAt":"2027-01-15T08:00:00Z","endedAt":null,"prints":[{"id":"AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE","date":"2027-01-15T08:01:00Z","numbers":[101,102]}]}]}
+        """
+        let oldDecoded = try! EventStore.decodeArchive(Data(oldArchiveJSON.utf8))
+        check(oldDecoded.events.first?.prints.first?.isSimulated == false && oldDecoded.events.first?.prints.first?.simulated == nil, "eventos: ficheiros antigos sem campo simulated continuam a ser lidos (impressão real)")
 
         let exportDoc = EventExporter.jsonDocument(for: exportEvent)
         check(exportDoc.schema == "citizenprint.evento.v1", "JSON: schema citizenprint.evento.v1")

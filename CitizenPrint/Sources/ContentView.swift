@@ -75,6 +75,16 @@ struct ContentView: View {
                 },
                 secondaryButton: .cancel(Text("Cancelar"))
             )
+        case .confirmSimulatedPrint(let count, let eventName):
+            let noun = count == 1 ? "1 foto" : "\(count) fotos"
+            return Alert(
+                title: Text("Impressão simulada (teste)"),
+                message: Text("Registar \(noun) no evento «\(eventName)» como impressão simulada? Nada é enviado para a impressora; o registo fica no histórico e conta para os totais, marcado como simulado."),
+                primaryButton: .default(Text("Registar")) {
+                    model.confirmSimulatedPrint()
+                },
+                secondaryButton: .cancel(Text("Cancelar"))
+            )
         case .confirmFinishEvent(let name, let totalPhotos):
             let noun = totalPhotos == 1 ? "1 fotografia impressa" : "\(totalPhotos) fotografias impressas"
             return Alert(
