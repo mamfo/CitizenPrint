@@ -175,7 +175,7 @@ final class DemoPrintReminderController: NSViewController, NSPrintPanelAccessori
     func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
         [[
             .itemName: "CitizenPrint",
-            .itemDescription: "\(sheetCount) \(sheetNoun) 15×20 cm · 8 miniaturas numeradas por folha · papel \(paperName)"
+            .itemDescription: "\(sheetCount) \(sheetNoun) 15×20 cm (horizontal) · 9 miniaturas numeradas por folha (3×3) · papel \(paperName)"
         ]]
     }
 
@@ -183,13 +183,13 @@ final class DemoPrintReminderController: NSViewController, NSPrintPanelAccessori
         title = "CitizenPrint"
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 76))
 
-        let titleText = "CitizenPrint · \(sheetCount) \(sheetNoun) 15×20 cm · 8 miniaturas por folha"
+        let titleText = "CitizenPrint · \(sheetCount) \(sheetNoun) 15×20 cm (horizontal) · 9 miniaturas por folha"
         let titleLabel = NSTextField(labelWithString: titleText)
         titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         titleLabel.frame = NSRect(x: 4, y: 54, width: 412, height: 17)
         titleLabel.autoresizingMask = [.width]
         titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.toolTip = "Cada folha 15×20 cm leva 8 miniaturas (2×4), cada uma com o número da fotografia."
+        titleLabel.toolTip = "Cada folha 15×20 cm na horizontal (20×15 cm) leva 9 miniaturas (3×3), cada uma com o número da fotografia."
 
         let line1Text = "Confirme: papel \(paperName) · sem margens · 100 %."
         let line1 = NSTextField(labelWithString: line1Text)
@@ -200,7 +200,7 @@ final class DemoPrintReminderController: NSViewController, NSPrintPanelAccessori
         line1.lineBreakMode = .byTruncatingTail
         line1.toolTip = "Use o papel 15×20 cm (6×8) da Citizen CY-02, sem margens e a 100 %."
 
-        let line2Text = "Cada folha leva 8 miniaturas numeradas; o número identifica a fotografia."
+        let line2Text = "Cada folha leva 9 miniaturas numeradas (3×3); o número identifica a fotografia."
         let line2 = NSTextField(labelWithString: line2Text)
         line2.font = .systemFont(ofSize: 11)
         line2.textColor = .secondaryLabelColor
@@ -517,14 +517,15 @@ enum PrintController {
         return success
     }
 
-    /// Prints the event demo sheets: one 15×20 cm page per sheet (8 numbered thumbnails,
-    /// 2×4) on the `(6x8)` paper, borderless. Demo sheets are not counted as printed photos.
+    /// Prints the event demo sheets: one 15×20 cm landscape page (20×15 cm) per sheet with
+    /// 9 numbered thumbnails (3×3) on the `(6x8)` paper, borderless. Demo sheets are not
+    /// counted as printed photos.
     @discardableResult
     static func runDemoSheets(pages: [[DemoPhotoReference]], eventName: String?) -> Bool {
         guard !pages.isEmpty else { return false }
-        let info = makePrintInfo(kind: .photos15x20, orientation: .portrait)
-        let cyFormat = activeCitizenFormat(kind: .photos15x20, orientation: .portrait, info: info)
-        let paperName = cyFormat?.paperDisplayName ?? "6×8″ (15×20 cm)"
+        let info = makePrintInfo(kind: .photos15x20, orientation: .landscape)
+        let cyFormat = activeCitizenFormat(kind: .photos15x20, orientation: .landscape, info: info)
+        let paperName = cyFormat?.paperDisplayName ?? "6×8″ (20×15 cm)"
         let view = DemoSheetPagesView(
             pages: pages,
             eventName: eventName,
@@ -534,8 +535,8 @@ enum PrintController {
         operation.showsPrintPanel = true
         operation.showsProgressPanel = true
         operation.jobTitle = pages.count == 1
-            ? "CitizenPrint – 1 folha demo 15×20 cm (8 miniaturas)"
-            : "CitizenPrint – \(pages.count) folhas demo 15×20 cm (8 miniaturas por folha)"
+            ? "CitizenPrint – 1 folha demo 15×20 cm (horizontal, 9 miniaturas)"
+            : "CitizenPrint – \(pages.count) folhas demo 15×20 cm (horizontal, 9 miniaturas por folha)"
         operation.printPanel.addAccessoryController(
             DemoPrintReminderController(sheetCount: pages.count, paperName: paperName)
         )

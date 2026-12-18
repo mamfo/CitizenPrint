@@ -852,7 +852,7 @@ struct EventSidebarView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "square.grid.2x2")
                         .font(.system(size: 11.5, weight: .semibold))
-                    Text("Folha demo 15×20 · 8 miniaturas")
+                    Text("Folha demo 15×20 · 9 miniaturas")
                         .lineLimit(1)
                 }
                 .font(.system(size: 11.5, weight: .semibold))
@@ -866,7 +866,7 @@ struct EventSidebarView: View {
             .buttonStyle(.plain)
             .disabled(model.eventFolderURL == nil)
             .opacity(model.eventFolderURL == nil ? 0.45 : 1)
-            .help("Imprime todas as fotografias numeradas da pasta em folhas 15×20 cm, 8 miniaturas por folha, cada uma com o número da foto. Não conta como fotografia impressa no evento.")
+            .help("Imprime todas as fotografias numeradas da pasta em folhas 15×20 cm na horizontal (20×15 cm), 9 miniaturas por folha (3×3), cada uma com o número da foto. Não conta como fotografia impressa no evento.")
 
             Button {
                 model.requestEventPrint()

@@ -1,5 +1,11 @@
 # Novidades do CitizenPrint
 
+## [1.14.0] - 2026-12-18
+
+- **Folha demo na horizontal com 9 miniaturas por folha**: a página demo passa a ser **20×15 cm** (página 8×6″ horizontal, papel `(6x8)` da CY-02 com orientação horizontal) e leva **9 miniaturas numeradas por folha em grelha 3×3**, em vez de 8 por folha em 2×4.
+- Cada miniatura continua ajustada sem cortes, com etiqueta azul e número branco por baixo; cabeçalho com `FOLHA DEMO · <evento>` e `Folha X de N`; atualizados o botão (*Folha demo 15×20 · 9 miniaturas*), os lembretes do painel de impressão e a paginação (ex.: 10 fotos → 2 folhas: 9 + 1).
+- **404 testes automáticos** (3 novos/atualizados: grelha 3×3, página horizontal 8×6″ a 600/300 dpi, 9 miniaturas e 9 etiquetas por folha e paginação de 9 em 9).
+
 ## [1.13.0] - 2026-12-18
 
 - **Impressão simulada (teste)** no modo Evento: botão **Simular impressão** na barra lateral (e *Ficheiro → Simular Impressão (teste)…*) que regista as fotografias escolhidas no evento e no histórico **sem abrir o diálogo de impressão nem enviar nada para a impressora**.

@@ -669,8 +669,9 @@ final class AppModel: ObservableObject {
         alert = .confirmEventPrint(count: foundCount)
     }
 
-    /// Imprime as folhas demo 15×20 cm: todas as fotografias numeradas da pasta, 8 miniaturas
-    /// por folha (2×4), cada uma com o número da fotografia. Não conta no evento.
+    /// Imprime as folhas demo 15×20 cm na horizontal (20×15 cm): todas as fotografias
+    /// numeradas da pasta, 9 miniaturas por folha (3×3), cada uma com o número da fotografia.
+    /// Não conta no evento.
     func requestPrintDemoSheets() {
         guard LicenseManager.shared.isLicensed else {
             showLicenseRequired("O modo Evento está disponível apenas com uma licença activa. Ative a licença nas Definições (⌘,).")
@@ -696,7 +697,7 @@ final class AppModel: ObservableObject {
         let success = PrintController.runDemoSheets(pages: pages, eventName: activeEvent?.name)
         if success {
             let sheetsText = pages.count == 1 ? "1 folha demo 15×20 cm enviada" : "\(pages.count) folhas demo 15×20 cm enviadas"
-            showToast("\(sheetsText) para a impressora (8 miniaturas numeradas por folha).")
+            showToast("\(sheetsText) para a impressora (9 miniaturas numeradas por folha, 3×3).")
         }
     }
 

@@ -15,26 +15,26 @@ struct DemoPhotoReference: Equatable {
     let url: URL
 }
 
-/// Desenha a «folha demo» em 15×20 cm (página 6×8″ retrato): 8 miniaturas por folha
-/// (2 colunas × 4 linhas), com o número da fotografia bem visível por baixo de cada uma.
+/// Desenha a «folha demo» em 15×20 cm na horizontal (página 8×6″): 9 miniaturas por folha
+/// (3 colunas × 3 linhas), com o número da fotografia bem visível por baixo de cada uma.
 enum DemoSheetRenderer {
 
-    static let itemsPerSheet = 8
-    static let columns = 2
-    static let rows = 4
-    static let pageWidthPt: CGFloat = 6 * 72
-    static let pageHeightPt: CGFloat = 8 * 72
+    static let itemsPerSheet = 9
+    static let columns = 3
+    static let rows = 3
+    static let pageWidthPt: CGFloat = 8 * 72
+    static let pageHeightPt: CGFloat = 6 * 72
 
-    static let margin: CGFloat = 22
-    static let headerBaselinePt: CGFloat = 26
-    static let headerDividerYPt: CGFloat = 32
-    static let gridTopPt: CGFloat = 40
-    static let gridBottomMarginPt: CGFloat = 18
-    static let columnGapPt: CGFloat = 16
-    static let rowGapPt: CGFloat = 9
-    static let labelAreaPt: CGFloat = 24
+    static let margin: CGFloat = 20
+    static let headerBaselinePt: CGFloat = 22
+    static let headerDividerYPt: CGFloat = 28
+    static let gridTopPt: CGFloat = 36
+    static let gridBottomMarginPt: CGFloat = 14
+    static let columnGapPt: CGFloat = 12
+    static let rowGapPt: CGFloat = 8
+    static let labelAreaPt: CGFloat = 23
 
-    /// Número de folhas necessárias para `itemCount` miniaturas (8 por folha).
+    /// Número de folhas necessárias para `itemCount` miniaturas (9 por folha).
     static func sheetCount(for itemCount: Int) -> Int {
         guard itemCount > 0 else { return 0 }
         return (itemCount + itemsPerSheet - 1) / itemsPerSheet
@@ -53,7 +53,7 @@ enum DemoSheetRenderer {
     static func cellRect(forIndex index: Int) -> CGRect {
         let width = pageWidthPt - margin * 2
         let height = pageHeightPt - gridBottomMarginPt - gridTopPt
-        let cellW = (width - columnGapPt) / CGFloat(columns)
+        let cellW = (width - columnGapPt * CGFloat(columns - 1)) / CGFloat(columns)
         let cellH = (height - rowGapPt * CGFloat(rows - 1)) / CGFloat(rows)
         let col = index % columns
         let row = index / columns
@@ -139,9 +139,9 @@ enum DemoSheetRenderer {
         ctx.restoreGState()
     }
 
-    /// Desenha uma página (até 8 miniaturas) da folha demo.
+    /// Desenha uma página (até 9 miniaturas) da folha demo.
     /// - Parameters:
-    ///   - items: miniaturas da página (máximo 8; as restantes células ficam em branco).
+    ///   - items: miniaturas da página (máximo 9; as restantes células ficam em branco).
     ///   - pageIndex: índice 0-based da página.
     ///   - pageCount: total de páginas (para o cabeçalho «Folha X de N»).
     ///   - eventName: nome do evento activo, mostrado no cabeçalho (opcional).
@@ -202,7 +202,7 @@ enum DemoSheetRenderer {
         ctx.setFillColor(divider)
         ctx.fill(rectTL(margin, headerDividerYPt, pageWidthPt - margin * 2, 0.7))
 
-        // 8 miniaturas: 2 colunas × 4 linhas
+        // 9 miniaturas: 3 colunas × 3 linhas
         for index in 0..<itemsPerSheet where index < items.count {
             let item = items[index]
             let area = imageAreaRect(forIndex: index)
