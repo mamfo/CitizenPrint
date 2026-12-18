@@ -56,8 +56,8 @@ enum PhotoNumbering {
         return value
     }
 
-    /// Resolve os números pedidos a partir de uma lista de ficheiros candidatos.
-    static func resolve(numbers: [Int], availableFiles: [URL]) -> [Int: URL] {
+    /// Índice número → ficheiro, aplicando a prioridade de extensões quando há vários candidatos.
+    static func index(availableFiles: [URL]) -> [Int: URL] {
         let rank = Dictionary(uniqueKeysWithValues: extensionPriority.enumerated().map { ($1, $0) })
         var best: [Int: (rank: Int, url: URL)] = [:]
         for url in availableFiles {
@@ -68,8 +68,18 @@ enum PhotoNumbering {
             best[number] = (r, url)
         }
         var result: [Int: URL] = [:]
+        for (number, hit) in best {
+            result[number] = hit.url
+        }
+        return result
+    }
+
+    /// Resolve os números pedidos a partir de uma lista de ficheiros candidatos.
+    static func resolve(numbers: [Int], availableFiles: [URL]) -> [Int: URL] {
+        let indexMap = index(availableFiles: availableFiles)
+        var result: [Int: URL] = [:]
         for number in numbers {
-            if let hit = best[number] { result[number] = hit.url }
+            if let hit = indexMap[number] { result[number] = hit }
         }
         return result
     }
@@ -82,6 +92,25 @@ enum PhotoNumbering {
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         )) ?? []
         return resolve(numbers: numbers, availableFiles: files)
+    }
+
+    /// Todas as fotografias numeradas da raiz da pasta, ordenadas pelo número (para a folha demo).
+    static func numberedFiles(inFolder folder: URL) -> [(number: Int, url: URL)] {
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        )) ?? []
+        let regularFiles = files.filter { url in
+            var isDirectory: ObjCBool = false
+            return fm.fileExists(atPath: url.path, isDirectory: &isDirectory) && !isDirectory.boolValue
+        }
+        let indexed = index(availableFiles: regularFiles)
+        return indexed.keys.sorted().compactMap { number in
+            guard let url = indexed[number] else { return nil }
+            return (number: number, url: url)
+        }
     }
 }
 

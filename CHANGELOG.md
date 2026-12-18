@@ -1,5 +1,12 @@
 # Novidades do CitizenPrint
 
+## [1.11.0] - 2026-12-18
+
+- **Folha demo 15×20 cm com 8 miniaturas numeradas por folha**: botão **Folha demo 15×20 · 8 miniaturas** no modo Evento que imprime todas as fotografias numeradas da pasta em folhas 15×20 cm (papel `(6x8)` da CY-02, sem margens), em grelha 2 colunas × 4 linhas.
+- Cada miniatura é ajustada sem cortar a foto e tem por baixo o **número da fotografia** numa etiqueta azul com números brancos; cabeçalho com `FOLHA DEMO · <evento>` e `Folha X de N`; fundo branco e imagens com contorno/sombra suaves.
+- A folha demo usa o pipeline de impressão da CY-02 com lembrete próprio no painel de impressão (`(6x8)`, 8 miniaturas por folha) e **não conta** como fotografias impressas no evento nem entra no histórico.
+- **385 testes automáticos** (22 novos para a folha demo: 8 por folha, paginação 8+1, dimensões 6×8″ a 600/300 dpi, 8 miniaturas desenhadas nas 8 células, etiquetas com número, células vazias em branco e proporções das miniaturas).
+
 ## [1.10.0] - 2026-12-18
 
 - **Renomear fotos para números** no modo Evento: botão **Renomear fotos…** na secção *Pasta das fotografias* que renomeia os ficheiros de imagem originais da pasta, por ordem natural do nome, para números sequenciais sem zeros à esquerda (`1.jpg`, `2.jpg`, …), mantendo a extensão e com número inicial configurável (por exemplo `1` ou `101`).

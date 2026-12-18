@@ -657,6 +657,37 @@ final class AppModel: ObservableObject {
         alert = .confirmEventPrint(count: foundCount)
     }
 
+    /// Imprime as folhas demo 15×20 cm: todas as fotografias numeradas da pasta, 8 miniaturas
+    /// por folha (2×4), cada uma com o número da fotografia. Não conta no evento.
+    func requestPrintDemoSheets() {
+        guard LicenseManager.shared.isLicensed else {
+            showLicenseRequired("O modo Evento está disponível apenas com uma licença activa. Ative a licença nas Definições (⌘,).")
+            return
+        }
+        guard let folder = eventFolderURL else {
+            alert = .error(
+                title: "Sem pasta selecionada",
+                message: "Escolha primeiro a pasta das fotografias para imprimir a folha demo."
+            )
+            return
+        }
+        let numbered = PhotoNumbering.numberedFiles(inFolder: folder)
+        guard !numbered.isEmpty else {
+            alert = .error(
+                title: "Sem fotografias numeradas",
+                message: "A pasta «\(folder.lastPathComponent)» não tem fotografias com nomes numéricos (ex.: 1.jpg, 2.jpg…). Use «Renomear fotos…» primeiro."
+            )
+            return
+        }
+        let references = numbered.map { DemoPhotoReference(number: $0.number, url: $0.url) }
+        let pages = DemoSheetRenderer.paginate(references)
+        let success = PrintController.runDemoSheets(pages: pages, eventName: activeEvent?.name)
+        if success {
+            let sheetsText = pages.count == 1 ? "1 folha demo 15×20 cm enviada" : "\(pages.count) folhas demo 15×20 cm enviadas"
+            showToast("\(sheetsText) para a impressora (8 miniaturas numeradas por folha).")
+        }
+    }
+
     func confirmEventPrint() {
         let photosToPrint = eventFoundPhotos
         let numbers = eventFoundNumbers

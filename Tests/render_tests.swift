@@ -743,6 +743,83 @@ enum RenderTests {
             check(error == .differentFolders, "renomear: fotografias de pastas diferentes são recusadas")
         } catch { check(false, "renomear: erro inesperado com pastas diferentes") }
 
+        check((try? String(contentsOf: renameDir.appendingPathComponent("101.png"), encoding: .utf8)) == "A" && PhotoNumbering.numberedFiles(inFolder: renameDir).map(\.number) == [101, 102, 103], "renomear: numberedFiles devolve as fotos numeradas por ordem (101…103)")
+
+        // 10c. Folha demo 15×20 cm (8 miniaturas numeradas por folha) -------------------------
+        section("10c. Folha demo 15×20 cm (8 miniaturas numeradas por folha)")
+        check(DemoSheetRenderer.itemsPerSheet == 8 && DemoSheetRenderer.columns == 2 && DemoSheetRenderer.rows == 4, "folha demo: 8 miniaturas por folha em 2 colunas × 4 linhas")
+        check(DemoSheetRenderer.pageWidthPt == 432 && DemoSheetRenderer.pageHeightPt == 576, "folha demo: página 6×8″ (15×20 cm) retrato 432×576 pt")
+        check(DemoSheetRenderer.sheetCount(for: 0) == 0 && DemoSheetRenderer.sheetCount(for: 1) == 1, "folha demo: contagem de folhas para 0 e 1 foto")
+        check(DemoSheetRenderer.sheetCount(for: 8) == 1 && DemoSheetRenderer.sheetCount(for: 9) == 2 && DemoSheetRenderer.sheetCount(for: 16) == 2 && DemoSheetRenderer.sheetCount(for: 17) == 3, "folha demo: 8 por folha (8→1, 9→2, 16→2, 17→3)")
+        let paginated = DemoSheetRenderer.paginate(Array(1...9))
+        check(paginated.count == 2 && paginated[0] == Array(1...8) && paginated[1] == [9], "folha demo: paginação 8 + 1")
+        check(DemoSheetRenderer.paginate([Int]()).isEmpty, "folha demo: sem fotos não gera páginas")
+
+        let portrait = CGSize(width: 1200, height: 1800)
+        let landscape = CGSize(width: 1800, height: 1200)
+        let cell0 = DemoSheetRenderer.cellRect(forIndex: 0)
+        let cell7 = DemoSheetRenderer.cellRect(forIndex: 7)
+        check(cell0.width > 0 && cell0.height > 0 && cell7.maxX <= 432 - 22 + 0.01 && cell7.maxY <= 576 - 18 + 0.01, "folha demo: células dentro das margens")
+        check(cell0.midX < cell7.midX && cell0.minY < cell7.minY && cell7.minY > cell0.minY, "folha demo: 2.ª coluna à direita e última linha em baixo")
+        let area = DemoSheetRenderer.imageAreaRect(forIndex: 0)
+        let fitPortrait = DemoSheetRenderer.fittedImageRect(imageSize: portrait, in: area)
+        let fitLandscape = DemoSheetRenderer.fittedImageRect(imageSize: landscape, in: area)
+        check(abs(fitPortrait.width / fitPortrait.height - 2.0 / 3.0) < 0.001, "folha demo: miniatura vertical mantém proporção 2:3")
+        check(abs(fitLandscape.width / fitLandscape.height - 1.5) < 0.001, "folha demo: miniatura horizontal mantém proporção 3:2")
+        check(fitPortrait.height <= area.height + 0.01 && fitLandscape.width <= area.width + 0.01, "folha demo: miniatura cabe na área da célula")
+
+        let demoItems: [DemoSheetItem] = [
+            DemoSheetItem(number: 1, image: pRed.preview),
+            DemoSheetItem(number: 2, image: pGreen.preview),
+            DemoSheetItem(number: 3, image: pBlue.preview),
+            DemoSheetItem(number: 12, image: pOrange.preview),
+            DemoSheetItem(number: 23, image: pRed.preview),
+            DemoSheetItem(number: 34, image: pGreen.preview),
+            DemoSheetItem(number: 45, image: pBlue.preview),
+            DemoSheetItem(number: 56, image: pOrange.preview)
+        ]
+        let demoImage = DemoSheetRenderer.render(items: demoItems, pageIndex: 0, pageCount: 1, eventName: "Festa de Natal", dpi: 600)
+        check(demoImage != nil, "folha demo: renderiza a página")
+        if let demoImage = demoImage {
+            check(demoImage.width == 3600 && demoImage.height == 4800, "folha demo: 600 dpi → 3600×4800 px (obtido \(demoImage.width)×\(demoImage.height))")
+            let scale = PaperMetrics.printDPI / 72
+            let corner = pixel(demoImage, 8, 8)
+            check(isWhite(corner), "folha demo: fundo branco no canto")
+            let expectedColors: [(r: Int, g: Int, b: Int)] = [red, green, blue, orange, red, green, blue, orange]
+            var thumbnailChecks = 0
+            for index in 0..<8 {
+                let a = DemoSheetRenderer.imageAreaRect(forIndex: index)
+                let p = pixel(demoImage, Int((a.midX * scale).rounded()), Int((a.midY * scale).rounded()))
+                if isSpec(p, expectedColors[index], tolerance: 34) { thumbnailChecks += 1 } else { print("   miniatura \(index) cor inesperada: \(describe(p))") }
+            }
+            check(thumbnailChecks == 8, "folha demo: 8 miniaturas desenhadas nas 8 células (obtido \(thumbnailChecks)/8)")
+            // Etiqueta azul com o número em cada célula (amostra na margem esquerda da pílula)
+            var pillChecks = 0
+            let brandBlue = (r: 11, g: 63, b: 192)
+            for index in 0..<8 {
+                let center = DemoSheetRenderer.labelCenter(forIndex: index)
+                let p = pixel(demoImage, Int(((center.x - 16) * scale).rounded()), Int((center.y * scale).rounded()))
+                if isSpec(p, brandBlue, tolerance: 34) { pillChecks += 1 } else { print("   etiqueta \(index) cor inesperada: \(describe(p))") }
+            }
+            check(pillChecks == 8, "folha demo: 8 etiquetas com o número da foto (obtido \(pillChecks)/8)")
+        }
+        let shortDemo = DemoSheetRenderer.render(
+            items: Array(demoItems.prefix(3)), pageIndex: 0, pageCount: 2, eventName: nil, dpi: 300
+        )
+        check(shortDemo != nil && shortDemo!.width == 1800 && shortDemo!.height == 2400, "folha demo: 300 dpi → 1800×2400 px")
+        if let shortDemo = shortDemo {
+            let scale: CGFloat = 300.0 / 72.0
+            let thirdArea = DemoSheetRenderer.imageAreaRect(forIndex: 2)
+            let p3 = pixel(shortDemo, Int((thirdArea.midX * scale).rounded()), Int((thirdArea.midY * scale).rounded()))
+            check(isSpec(p3, blue, tolerance: 34), "folha demo: última miniatura da página parcial é desenhada")
+            let emptyArea = DemoSheetRenderer.imageAreaRect(forIndex: 3)
+            let p4 = pixel(shortDemo, Int((emptyArea.midX * scale).rounded()), Int((emptyArea.midY * scale).rounded()))
+            check(isWhite(p4), "folha demo: células sem fotografia ficam em branco")
+        }
+        check(DemoSheetRenderer.render(items: demoItems, pageIndex: 1, pageCount: 1, eventName: nil) == nil, "folha demo: página fora do intervalo devolve nil")
+        let secondPage = DemoSheetRenderer.render(items: [DemoSheetItem(number: 9, image: pRed.preview)], pageIndex: 1, pageCount: 2, eventName: "Festa", dpi: 300)
+        check(secondPage != nil, "folha demo: segunda página com o resto das fotografias")
+
         // 11. Eventos: arquivo, totais e exportação ---------------------------------------------
         section("11. Eventos: contagem de fotografias e exportação")
         let eventsURL = outputDir.appendingPathComponent("eventos-teste.json")

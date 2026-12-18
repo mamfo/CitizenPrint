@@ -97,6 +97,126 @@ final class PrintPagesView: NSView {
     }
 }
 
+/// The view handed to `NSPrintOperation` for the demo sheets: one 15×20 cm page per sheet,
+/// 8 numbered thumbnails per page (2×4). Images are loaded lazily per page and cached.
+final class DemoSheetPagesView: NSView {
+    private let pages: [[DemoPhotoReference]]
+    private let eventName: String?
+    private var pageCache: [Int: [DemoSheetItem]] = [:]
+
+    init(pages: [[DemoPhotoReference]], eventName: String?, frame: NSRect) {
+        self.pages = pages
+        self.eventName = eventName
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var isFlipped: Bool { false }
+
+    override func knowsPageRange(_ range: NSRangePointer) -> Bool {
+        range.pointee = NSRange(location: 1, length: max(pages.count, 1))
+        return true
+    }
+
+    override func rectForPage(_ page: Int) -> NSRect {
+        bounds
+    }
+
+    private func items(forPage pageNumber: Int) -> [DemoSheetItem] {
+        if let cached = pageCache[pageNumber] { return cached }
+        let refs = pages[pageNumber - 1]
+        let loaded: [DemoSheetItem] = refs.compactMap { ref in
+            guard let image = PhotoLoader.load(url: ref.url, maxPixel: 1200)?.image else { return nil }
+            return DemoSheetItem(number: ref.number, image: image)
+        }
+        pageCache[pageNumber] = loaded
+        return loaded
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let pageNumber = NSPrintOperation.current?.currentPage ?? 1
+        guard pageNumber >= 1, pageNumber <= pages.count else { return }
+        let pageItems = items(forPage: pageNumber)
+        guard let image = DemoSheetRenderer.render(
+            items: pageItems,
+            pageIndex: pageNumber - 1,
+            pageCount: pages.count,
+            eventName: eventName,
+            dpi: PaperMetrics.printDPI
+        ) else { return }
+        context.saveGState()
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(origin: .zero, size: bounds.size))
+        context.restoreGState()
+    }
+}
+
+/// Reminder shown at the top of the system print panel for demo sheets.
+final class DemoPrintReminderController: NSViewController, NSPrintPanelAccessorizing {
+    private let sheetCount: Int
+    private let paperName: String
+
+    init(sheetCount: Int, paperName: String) {
+        self.sheetCount = sheetCount
+        self.paperName = paperName
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private var sheetNoun: String { sheetCount == 1 ? "folha demo" : "folhas demo" }
+
+    func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
+        [[
+            .itemName: "CitizenPrint",
+            .itemDescription: "\(sheetCount) \(sheetNoun) 15×20 cm · 8 miniaturas numeradas por folha · papel \(paperName)"
+        ]]
+    }
+
+    override func loadView() {
+        title = "CitizenPrint"
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 76))
+
+        let titleText = "CitizenPrint · \(sheetCount) \(sheetNoun) 15×20 cm · 8 miniaturas por folha"
+        let titleLabel = NSTextField(labelWithString: titleText)
+        titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        titleLabel.frame = NSRect(x: 4, y: 54, width: 412, height: 17)
+        titleLabel.autoresizingMask = [.width]
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.toolTip = "Cada folha 15×20 cm leva 8 miniaturas (2×4), cada uma com o número da fotografia."
+
+        let line1Text = "Confirme: papel \(paperName) · sem margens · 100 %."
+        let line1 = NSTextField(labelWithString: line1Text)
+        line1.font = .systemFont(ofSize: 11)
+        line1.textColor = .secondaryLabelColor
+        line1.frame = NSRect(x: 4, y: 31, width: 412, height: 16)
+        line1.autoresizingMask = [.width]
+        line1.lineBreakMode = .byTruncatingTail
+        line1.toolTip = "Use o papel 15×20 cm (6×8) da Citizen CY-02, sem margens e a 100 %."
+
+        let line2Text = "Cada folha leva 8 miniaturas numeradas; o número identifica a fotografia."
+        let line2 = NSTextField(labelWithString: line2Text)
+        line2.font = .systemFont(ofSize: 11)
+        line2.textColor = .secondaryLabelColor
+        line2.frame = NSRect(x: 4, y: 9, width: 412, height: 16)
+        line2.autoresizingMask = [.width]
+        line2.lineBreakMode = .byTruncatingTail
+        line2.toolTip = "A folha demo serve para o cliente escolher as fotografias pelo número; não é registada como fotografia impressa no evento."
+
+        container.addSubview(titleLabel)
+        container.addSubview(line1)
+        container.addSubview(line2)
+        view = container
+        preferredContentSize = NSSize(width: 420, height: 76)
+    }
+}
+
 /// Small reminder shown at the top of the system print panel.
 final class PrintReminderController: NSViewController, NSPrintPanelAccessorizing {
     private let pageCount: Int
@@ -390,6 +510,35 @@ enum PrintController {
             PrintReminderController(pageCount: pages.count, kind: kind, citizenFormat: cyFormat)
         )
 
+        let success = operation.run()
+        if success {
+            savePrintInfo(info)
+        }
+        return success
+    }
+
+    /// Prints the event demo sheets: one 15×20 cm page per sheet (8 numbered thumbnails,
+    /// 2×4) on the `(6x8)` paper, borderless. Demo sheets are not counted as printed photos.
+    @discardableResult
+    static func runDemoSheets(pages: [[DemoPhotoReference]], eventName: String?) -> Bool {
+        guard !pages.isEmpty else { return false }
+        let info = makePrintInfo(kind: .photos15x20, orientation: .portrait)
+        let cyFormat = activeCitizenFormat(kind: .photos15x20, orientation: .portrait, info: info)
+        let paperName = cyFormat?.paperDisplayName ?? "6×8″ (15×20 cm)"
+        let view = DemoSheetPagesView(
+            pages: pages,
+            eventName: eventName,
+            frame: NSRect(origin: .zero, size: info.paperSize)
+        )
+        let operation = NSPrintOperation(view: view, printInfo: info)
+        operation.showsPrintPanel = true
+        operation.showsProgressPanel = true
+        operation.jobTitle = pages.count == 1
+            ? "CitizenPrint – 1 folha demo 15×20 cm (8 miniaturas)"
+            : "CitizenPrint – \(pages.count) folhas demo 15×20 cm (8 miniaturas por folha)"
+        operation.printPanel.addAccessoryController(
+            DemoPrintReminderController(sheetCount: pages.count, paperName: paperName)
+        )
         let success = operation.run()
         if success {
             savePrintInfo(info)

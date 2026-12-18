@@ -587,10 +587,6 @@ struct EventSidebarView: View {
         if let event = model.activeEvent {
             VStack(alignment: .leading, spacing: 7) {
                 sectionLabel("EVENTO EM CURSO")
-                Text(event.name)
-                    .font(.system(size: 14, weight: .bold))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Label("Início \(EventTimeFormat.shortTime.string(from: event.startedAt))", systemImage: "clock")
                     Spacer()
@@ -742,7 +738,7 @@ struct EventSidebarView: View {
                 .padding(.horizontal, 4)
                 .padding(.vertical, 4)
             }
-            .frame(minHeight: 64, maxHeight: .infinity)
+            .frame(minHeight: 50, maxHeight: .infinity)
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
@@ -801,7 +797,7 @@ struct EventSidebarView: View {
         let found = model.eventSelectedCount
         let requested = model.eventRequestedCount
         let canPrint = license.isLicensed && model.activeEvent != nil && found > 0 && !model.eventHasPendingPhotos
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 if requested > 0 {
                     Text("\(found) de \(requested) fotografia(s) seleccionadas")
@@ -816,6 +812,28 @@ struct EventSidebarView: View {
                 }
                 Spacer(minLength: 0)
             }
+
+            Button {
+                model.requestPrintDemoSheets()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Text("Folha demo 15×20 · 8 miniaturas")
+                        .lineLimit(1)
+                }
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(Color.brand)
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.brand.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.brand.opacity(0.18), lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(model.eventFolderURL == nil)
+            .opacity(model.eventFolderURL == nil ? 0.45 : 1)
+            .help("Imprime todas as fotografias numeradas da pasta em folhas 15×20 cm, 8 miniaturas por folha, cada uma com o número da foto. Não conta como fotografia impressa no evento.")
 
             Button {
                 model.requestEventPrint()
@@ -847,7 +865,7 @@ struct EventSidebarView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 9)
-        .padding(.bottom, 12)
+        .padding(.bottom, 10)
     }
 
     private func eventPrintHelp(canPrint: Bool) -> String {
