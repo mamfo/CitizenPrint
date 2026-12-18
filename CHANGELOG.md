@@ -1,5 +1,10 @@
 # Novidades do CitizenPrint
 
+## [1.9.0] - 2026-12-18
+
+- **Novo ícone da app**, mais adequado ao programa: uma folha 15×20 cm com **duas fotografias 10×15 cm lado a lado** (cena de fim de tarde e cena costeira), a **linha tracejada laranja de corte** entre as duas e a frente escura de uma **impressora fotográfica** com a ranhura de saída do papel, o «M» mamfo.net e uma luz de estado laranja, sobre o gradiente azul → laranja da marca.
+- `Scripts/make_icon.swift` redesenhado em Core Graphics: gera diretamente `AppIcon.icns` (todas as variantes do iconset via `iconutil`) ou um PNG 1024×1024, sem recursos externos.
+
 ## [1.8.0] - 2026-12-18
 
 - **Modo Evento (fotografias por número)** na barra lateral, alternável com o modo Fotografias:

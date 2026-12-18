@@ -54,7 +54,7 @@ O driver macOS da Citizen para a CY-02 (`CY.ppd`, versão 1.0.2) tem **papéis d
   - a impressão usa o mesmo pipeline da CY-02 (2 fotos 10×15 cm por folha ou 15×20 cm), só regista o evento depois de a impressão ser confirmada e limpa os números após sucesso.
 - **Licenciamento**: a app instala-se e funciona em **modo limitado** sem licença (até 2 fotografias por trabalho; o modo Evento, a exportação PDF e as actualizações automáticas ficam bloqueados). A licença é um código assinado com **Ed25519** e bloqueado ao **número de série do Mac**; active-a em **Definições** (`⌘,`), onde também pode copiar o número de série do seu Mac e remover a licença.
 - **Actualizações automáticas** (Sparkle 2.11): a app verifica as releases do GitHub, descarrega e instala novas versões em segundo plano, **apenas com licença activa**; item *Verificar Actualizações…* no menu da aplicação e controlos na janela **Definições** (`⌘,`).
-- **Marca mamfo.net**: ícone da app, logótipo «mamfo.net SOFTWARE» na barra lateral e nas Definições, rodapé «© 2026 mamfo.net Software» no painel «Acerca de» e ligações para [mamfo.net](https://mamfo.net) na Ajuda e nas Definições.
+- **Marca mamfo.net**: ícone próprio da app (uma folha 15×20 cm com duas fotografias 10×15 cm lado a lado, a linha tracejada laranja de corte e a ranhura de uma impressora fotográfica com o «M» mamfo, sobre o gradiente azul → laranja da marca), logótipo «mamfo.net SOFTWARE» na barra lateral e nas Definições, rodapé «© 2026 mamfo.net Software» no painel «Acerca de» e ligações para [mamfo.net](https://mamfo.net) na Ajuda e nas Definições.
 - As preferências (disposição, modo e pasta do evento) são memorizadas entre sessões.
 
 ---
@@ -229,7 +229,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 ├── CitizenPrint/
 │   ├── Resources/
 │   │   ├── Info.plist           # bundle id, tipos de documento, chaves do Sparkle, copyright mamfo.net
-│   │   └── AppIcon.icns         # ícone com a marca mamfo.net
+│   │   └── AppIcon.icns         # ícone: folha com 2 fotos 10×15 + linha de corte a sair da impressora (marca mamfo.net)
 │   └── Sources/
 │       ├── CitizenPrintApp.swift   # @main, menu, AppDelegate, atualizações, Definições
 │       ├── Brand.swift             # marca mamfo.net: cores, símbolo, logótipo e créditos
@@ -253,7 +253,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── fetch_sparkle.sh         # descarrega o Sparkle 2.11.0 (SHA-256 verificado) para vendor/
 │   ├── release.sh               # nova versão: version.env + commit + tag + push
 │   ├── extract_release_notes.py # extrai a secção do CHANGELOG.md para as release notes
-│   ├── make_icon.swift          # gerador do ícone com a marca mamfo.net (Core Graphics)
+│   ├── make_icon.swift          # gerador do ícone (fotografia impressa + marca mamfo.net; PNG ou .icns via Core Graphics)
 │   ├── license.sh               # utilitário local de licenças (compila/corre license_tool.swift)
 │   └── license_tool.swift       # keygen / issue / inspect de licenças Ed25519
 ├── Tests/
@@ -268,7 +268,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - O código evita macros SwiftUI (`@State`, `#Preview`), usando `ObservableObject`/`@StateObject`/`LocalState`, para poder ser compilado apenas com as Command Line Tools (o plugin `SwiftUIMacros` só existe com o Xcode completo).
 - `Sheet` representa uma **tira virtual de 15×20 cm** (par de fotos ou folha inteira) usada na pré-visualização e no emparelhamento; `PrintPage` representa **uma página física** enviada à impressora. `PrintPageBuilder.pages(from:)` expande cada tira de duas fotos em duas páginas individuais (uma por foto, ignorando metades em branco) e cada folha 15×20 cm numa página 6×8″/8×6″. A app duplica sempre a última foto quando o número é ímpar nos modos de duas fotos, para que todos os pares fiquem completos.
 - O desenho é feito em `SheetRenderer`, partilhado entre a pré-visualização, a impressão e a exportação PDF; os testes cobrem as mesmas funções.
-- **Marca:** `Brand.swift` define as cores da marca (`#2E6BFF`, `#0B3FC0`, `#FF6A00`, texto `#0B2E6B`), o `BrandMarkView`/`BrandLockup` (desenhados em SwiftUI a partir do `logo-mark.svg` do site) e o `BrandCredit`; `Scripts/make_icon.swift` desenha o mesmo símbolo em Core Graphics para o ícone (`AppIcon.icns`, gerado com `iconutil`/`sips`). A marca também está no `Info.plist` (`NSHumanReadableCopyright`) e nos botões principais (gradiente azul da marca).
+- **Marca:** `Brand.swift` define as cores da marca (`#2E6BFF`, `#0B3FC0`, `#FF6A00`, texto `#0B2E6B`), o `BrandMarkView`/`BrandLockup` (desenhados em SwiftUI a partir do `logo-mark.svg` do site) e o `BrandCredit`. O ícone (`AppIcon.icns`) é gerado por `Scripts/make_icon.swift` em Core Graphics: uma folha 15×20 cm com duas fotografias 10×15 cm lado a lado (uma cena de fim de tarde e outra costeira), a linha tracejada laranja de corte entre elas, e a frente escura de uma impressora fotográfica com a ranhura de saída, o «M» mamfo.net e uma luz de estado laranja, sobre o gradiente azul → laranja da marca. Para regenerar: `swiftc -O Scripts/make_icon.swift -o build/make_icon && ./build/make_icon CitizenPrint/Resources/AppIcon.icns` (o script gera também o `.iconset` e chama `iconutil`; com um caminho `.png` grava apenas o PNG 1024×1024). A marca também está no `Info.plist` (`NSHumanReadableCopyright`) e nos botões principais (gradiente azul da marca).
 - **Driver Citizen CY:** os nomes dos papéis usados pela app foram confirmados no `CY.ppd` oficial (versão 1.0.2): `102x153mmx2` = `PR (4x6)x2`, `153x102mmx2` = `(6x4)x2`, `153x204mm` = `(6x8)`; o manual do driver descreve o *multiple layout* exactamente como duas imagens impressas numa folha 6×8″/15×20 cm e cortadas à saída.
 - O Sparkle é ligado com `-F vendor/Sparkle-2.11.0 -framework Sparkle` e `-Xlinker -rpath -Xlinker @executable_path/../Frameworks`; o framework é copiado com `ditto` para preservar symlinks e assinatura.
 
