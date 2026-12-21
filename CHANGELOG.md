@@ -1,5 +1,11 @@
 # Novidades do FotoPrint
 
+## [2.1.1] - 2026-12-21
+
+- **Trocar licença no FotoPrint sem remover a actual**: na janela **Definições → Licença**, uma licença activa passa a mostrar o botão **Trocar licença…**. Abre o campo para colar o novo código (por exemplo, uma licença reemitida com o titular, Mac ou validade alterados) e **Ativar nova licença**; se o código for inválido, a licença actual mantém-se activa. Inclui botão **Cancelar**.
+- Na app **FotoPrint Licenças** (1.3, build 4), a ação de edição fica mais visível: botão **Editar** em cada linha e **Editar licença…** no painel do código, além do lápis; permite alterar titular, número de série do Mac e validade e reemitir o código com o mesmo número de licença.
+- 419 testes automáticos mantidos.
+
 ## [2.1.0] - 2026-12-21
 
 - **Cancelamento de licenças com revogações assinadas:** o FotoPrint consulta a lista assinada `licencas-revogadas.txt` no GitHub (Ed25519 com a chave pública da app), guarda uma cópia local em `~/Library/Application Support/FotoPrint/revogadas.txt` e recusa licenças canceladas ("Esta licença foi cancelada."), passando ao modo limitado e bloqueando as actualizações dessa licença. Offline usa a última lista descarregada; a ativação de um código cancelado é rejeitada.

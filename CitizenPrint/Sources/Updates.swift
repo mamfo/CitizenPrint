@@ -217,6 +217,7 @@ struct SettingsView: View {
     @StateObject private var token = LocalState("")
     @StateObject private var activationError = LocalState("")
     @StateObject private var copied = LocalState(false)
+    @StateObject private var replacing = LocalState(false)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -290,7 +291,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var licenseSection: some View {
-        if let payload = license.status.payload {
+        if let payload = license.status.payload, !replacing.value {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "checkmark.seal.fill")
@@ -311,15 +312,24 @@ struct SettingsView: View {
                     }
                     Spacer(minLength: 0)
                 }
-                HStack {
+                HStack(spacing: 12) {
                     Text("Actualizações automáticas disponíveis.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                     Spacer()
+                    Button("Trocar licença…") {
+                        token.value = ""
+                        activationError.value = ""
+                        replacing.value = true
+                    }
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .help("Substituir a licença activa por um novo código, por exemplo uma licença reemitida com o titular alterado")
+
                     Button("Remover licença") {
                         license.deactivate()
                         activationError.value = ""
                         token.value = ""
+                        replacing.value = false
                     }
                     .font(.system(size: 11.5, weight: .semibold))
                 }
@@ -330,7 +340,22 @@ struct SettingsView: View {
                     .fill(Color(red: 0.18, green: 0.68, blue: 0.38).opacity(0.09))
             )
         } else {
-            VStack(alignment: .leading, spacing: 10) {
+            licenseForm(isReplacing: license.status.payload != nil)
+        }
+    }
+
+    private func licenseForm(isReplacing: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if isReplacing {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Trocar licença")
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Text("Cole o novo código de licença (por exemplo, uma licença reemitida com o titular ou validade alterados). A licença actual mantém-se activa enquanto o novo código não for aceite.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
                 if let invalid = license.status.invalidMessage {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -370,52 +395,61 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Código de licença")
-                        .font(.system(size: 11.5, weight: .semibold))
-                    ZStack(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color(nsColor: .textBackgroundColor).opacity(0.9))
-                        if token.value.isEmpty {
-                            Text("Cole aqui o código de licença (CP1.…)")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.tertiary)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 8)
-                        }
-                        TextEditor(text: Binding(
-                            get: { token.value },
-                            set: { token.value = $0; activationError.value = "" }
-                        ))
-                        .font(.system(size: 11, design: .monospaced))
-                        .scrollContentBackground(.hidden)
-                        .padding(4)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Código de licença")
+                    .font(.system(size: 11.5, weight: .semibold))
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color(nsColor: .textBackgroundColor).opacity(0.9))
+                    if token.value.isEmpty {
+                        Text("Cole aqui o código de licença (CP1.…)")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 8)
                     }
-                    .frame(height: 70)
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
+                    TextEditor(text: Binding(
+                        get: { token.value },
+                        set: { token.value = $0; activationError.value = "" }
+                    ))
+                    .font(.system(size: 11, design: .monospaced))
+                    .scrollContentBackground(.hidden)
+                    .padding(4)
+                }
+                .frame(height: 70)
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
 
-                    if !activationError.value.isEmpty {
-                        Text(activationError.value)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.red)
-                            .fixedSize(horizontal: false, vertical: true)
+                if !activationError.value.isEmpty {
+                    Text(activationError.value)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                HStack(spacing: 12) {
+                    Button(isReplacing ? "Ativar nova licença" : "Ativar licença") {
+                        activate()
                     }
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.brand)
+                    .disabled(token.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-                    HStack(spacing: 12) {
-                        Button("Ativar licença") {
-                            activate()
+                    if isReplacing {
+                        Button("Cancelar") {
+                            replacing.value = false
+                            token.value = ""
+                            activationError.value = ""
                         }
                         .font(.system(size: 12.5, weight: .semibold))
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.brand)
-                        .disabled(token.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                        Text(LicensePolicy.limitedModeDescription)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.tertiary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
+
+                    Text(isReplacing ? "A nova licença só substitui a actual depois de validada." : LicensePolicy.limitedModeDescription)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -429,6 +463,7 @@ struct SettingsView: View {
             token.value = ""
             activationError.value = ""
             copied.value = false
+            replacing.value = false
         case .failure(let error):
             activationError.value = error.localizedDescription
         }

@@ -243,7 +243,7 @@ struct LicenseAdminView: View {
                 Text("Emitida").frame(width: 72, alignment: .leading)
                 Text("Validade").frame(width: 92, alignment: .leading)
                 Text("Estado").frame(width: 82, alignment: .leading)
-                Text("Ações").frame(width: 150, alignment: .leading)
+                Text("Ações").frame(width: 186, alignment: .leading)
             }
             .font(.system(size: 10.5, weight: .bold))
             .foregroundStyle(.secondary)
@@ -328,15 +328,20 @@ struct LicenseAdminView: View {
                 Button {
                     model.beginEditing(record)
                 } label: {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Color.primary.opacity(0.06)))
-                        .contentShape(Circle())
+                    HStack(spacing: 4) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text("Editar")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.primary.opacity(0.07)))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("Editar titular, Mac ou validade e reemitir o código")
+                .help("Alterar titular, Mac ou validade e reemitir o código (mesmo número de licença)")
 
                 if record.isCancelled {
                     Button {
@@ -366,7 +371,7 @@ struct LicenseAdminView: View {
                     .help("Cancelar esta licença e publicar a lista de revogações")
                 }
             }
-            .frame(width: 150, alignment: .leading)
+            .frame(width: 186, alignment: .leading)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
@@ -404,7 +409,7 @@ struct LicenseAdminView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "pencil")
                                 .font(.system(size: 11, weight: .semibold))
-                            Text("Editar")
+                            Text("Editar licença…")
                                 .font(.system(size: 11.5, weight: .semibold))
                         }
                         .foregroundStyle(.secondary)
