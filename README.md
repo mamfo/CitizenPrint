@@ -180,7 +180,7 @@ Se substituir a chave privada com `keygen`, actualize `LicenseToken.defaultPubli
 
 ### Gerir licenças: app **FotoPrint Licenças**
 
-Foi criada uma app macOS própria para gerar e gerir as licenças: `dist/FotoPrint Licenças.app` (cópia em `/Applications/FotoPrint Licenças.app`; compilar com `./Scripts/build_license_app.sh`, código em `LicenseManagerApp/`).
+Foi criada uma app macOS própria para gerar e gerir as licenças: `dist/FotoPrint Licenças.app` (cópia em `/Applications/FotoPrint Licenças.app`; compilar com `./Scripts/build_license_app.sh`, código em `LicenseManagerApp/`). Tem ícone próprio — uma **chave dourada** `#E7B86A` com uma pequena objetiva no arco, sobre o mesmo quadrado escuro `#1C1917` do FotoPrint — gerado por `Scripts/make_license_icon.swift` para `LicenseManagerApp/Resources/AppIcon.icns`.
 
 - **Gerar:** titular, número de série do Mac, número de licença (sugerido automaticamente: `CP-<ano>-<sequência>`) e validade (permanente ou N dias) → **Gerar licença**. O código `CP1.…` fica logo visível e selecionável, com botão **Copiar código**.
 - **Lista de licenças geradas:** mostra número, titular, Mac, data, validade e estado (**Ativa**, **Cancelada** ou **Expirada**), com as ações **Copiar**, **Cancelar** (com confirmação) e **Reativar**.
@@ -274,7 +274,8 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── fetch_sparkle.sh         # descarrega o Sparkle 2.11.0 (SHA-256 verificado) para vendor/
 │   ├── release.sh               # nova versão: version.env + commit + tag + push
 │   ├── extract_release_notes.py # extrai a secção do CHANGELOG.md para as release notes
-│   ├── make_icon.swift          # gerador do ícone (fotografia impressa + marca mamfo.net; PNG ou .icns via Core Graphics)
+│   ├── make_icon.swift          # gerador do ícone FotoPrint (câmara dourada do website; PNG ou .icns)
+│   ├── make_license_icon.swift  # gerador do ícone da app FotoPrint Licenças (chave dourada; PNG ou .icns)
 │   ├── license.sh               # utilitário local de licenças (compila/corre license_tool.swift)
 │   ├── license_tool.swift       # keygen / issue / inspect de licenças Ed25519
 │   └── build_license_app.sh     # compila a app «FotoPrint Licenças» (gestor/gerador de licenças) para dist/

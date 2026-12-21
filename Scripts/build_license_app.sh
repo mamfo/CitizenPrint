@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 APP_NAME="FotoPrint Licenças"
 EXEC_NAME="FotoPrintLicencas"
-VERSION="1.0"
-BUILD="1"
+VERSION="1.1"
+BUILD="2"
 MIN_MACOS="14.0"
 SRC="$ROOT/LicenseManagerApp/Sources"
 RES="$ROOT/LicenseManagerApp/Resources"
@@ -63,7 +63,9 @@ fi
 chmod +x "$APP_BUNDLE/Contents/MacOS/$EXEC_NAME"
 cp "$RES/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 printf 'APPL????' > "$APP_BUNDLE/Contents/PkgInfo"
-if [ -f "$ROOT/CitizenPrint/Resources/AppIcon.icns" ]; then
+if [ -f "$RES/AppIcon.icns" ]; then
+  cp "$RES/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+elif [ -f "$ROOT/CitizenPrint/Resources/AppIcon.icns" ]; then
   cp "$ROOT/CitizenPrint/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 fi
 
