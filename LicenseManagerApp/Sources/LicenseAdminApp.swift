@@ -57,6 +57,10 @@ struct LicenseAdminView: View {
                 secondaryButton: .cancel(Text("Voltar"))
             )
         }
+        .sheet(item: $model.editTarget) { record in
+            EditLicenseSheet(record: record)
+                .environmentObject(model)
+        }
     }
 
     // MARK: Header
@@ -321,6 +325,19 @@ struct LicenseAdminView: View {
                 .buttonStyle(.plain)
                 .help("Copiar código de licença")
 
+                Button {
+                    model.beginEditing(record)
+                } label: {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Color.primary.opacity(0.06)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Editar titular, Mac ou validade e reemitir o código")
+
                 if record.isCancelled {
                     Button {
                         model.reactivateLicense(record)
@@ -381,6 +398,24 @@ struct LicenseAdminView: View {
                         .font(.system(size: 12.5, weight: .semibold))
                     statusBadge(record)
                     Spacer()
+                    Button {
+                        model.beginEditing(record)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("Editar")
+                                .font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Color.primary.opacity(0.06)))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Alterar titular, Mac ou validade e reemitir a licença com o mesmo número")
+
                     Button {
                         model.copyToken(record)
                     } label: {
@@ -465,5 +500,98 @@ struct LicenseAdminView: View {
                     .foregroundStyle(.tertiary)
             }
         }
+    }
+}
+
+
+// MARK: - Folha de edição / reemissão
+
+struct EditLicenseSheet: View {
+    @EnvironmentObject private var model: LicenseAdminModel
+    let record: ManagedLicense
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Editar licença \(record.serial)")
+                    .font(.system(size: 17, weight: .bold))
+                Text("O código é reassinado com os dados alterados, mantendo o mesmo número de licença. O código anterior continua tecnicamente válido até expirar; para o invalidar, cancele a licença e emita uma nova com outro número.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Titular")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    TextField("Nome do cliente", text: $model.editHolder)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12.5))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Número de série do Mac")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    TextField("Ex.: GK9DC2QM4H", text: $model.editHardware)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12.5))
+                }
+                Toggle("Licença permanente", isOn: $model.editIsPermanent)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 12.5))
+                if !model.editIsPermanent {
+                    DatePicker("Válida até", selection: $model.editExpiryDate, displayedComponents: .date)
+                        .datePickerStyle(.field)
+                        .font(.system(size: 12.5))
+                }
+            }
+
+            if let error = model.editErrorMessage {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(AdminTheme.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 10) {
+                Spacer()
+                Button {
+                    model.cancelEditing()
+                } label: {
+                    Text("Cancelar")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .padding(.horizontal, 14)
+                        .frame(height: 32)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    model.saveEdit()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11.5, weight: .semibold))
+                        Text("Guardar e reemitir")
+                            .font(.system(size: 12.5, weight: .semibold))
+                    }
+                    .foregroundStyle(AdminTheme.dark)
+                    .padding(.horizontal, 14)
+                    .frame(height: 32)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(AdminTheme.gold))
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!model.keyExists)
+                .opacity(model.keyExists ? 1 : 0.45)
+            }
+        }
+        .padding(22)
+        .frame(width: 500)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }

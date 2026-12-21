@@ -63,6 +63,12 @@ final class LicenseAdminModel: ObservableObject {
     @Published var statusMessage: String = ""
     @Published var isPublishing: Bool = false
     @Published var cancelTarget: ManagedLicense?
+    @Published var editTarget: ManagedLicense?
+    @Published var editHolder: String = ""
+    @Published var editHardware: String = ""
+    @Published var editIsPermanent: Bool = true
+    @Published var editExpiryDate: Date = Date().addingTimeInterval(365 * 86400)
+    @Published var editErrorMessage: String?
     @Published private(set) var lastPublishedAt: Date?
 
     private let registryURL: URL
@@ -216,6 +222,63 @@ final class LicenseAdminModel: ObservableObject {
             statusMessage = "Licença \(number) gerada para \(machine). Copie o código e envie ao cliente."
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Editar / reemitir com os mesmos dados alterados
+
+    func beginEditing(_ record: ManagedLicense) {
+        editErrorMessage = nil
+        editHolder = record.holder
+        editHardware = record.hardware
+        editIsPermanent = record.expiresAt == nil
+        editExpiryDate = record.expiresAt ?? Date().addingTimeInterval(365 * 86400)
+        editTarget = record
+    }
+
+    func cancelEditing() {
+        editTarget = nil
+        editErrorMessage = nil
+    }
+
+    func saveEdit() {
+        guard let target = editTarget,
+              let index = licenses.firstIndex(where: { $0.serial == target.serial }) else { return }
+        editErrorMessage = nil
+        let name = editHolder.trimmingCharacters(in: .whitespacesAndNewlines)
+        let machine = editHardware.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !name.isEmpty else {
+            editErrorMessage = "Indique o nome do titular."
+            return
+        }
+        guard !machine.isEmpty else {
+            editErrorMessage = "Indique o número de série do Mac."
+            return
+        }
+        let expiry: Date? = editIsPermanent
+            ? nil
+            : (Calendar.current.date(bySettingHour: 23, minute: 59, second: 59, of: editExpiryDate) ?? editExpiryDate)
+        do {
+            let key = try loadPrivateKey()
+            let payload = LicensePayload(
+                v: LicenseToken.currentVersion,
+                serial: target.serial,
+                holder: name,
+                hardware: machine,
+                issuedAt: target.issuedAt,
+                expiresAt: expiry
+            )
+            let token = try LicenseToken.encode(payload: payload, privateKey: key)
+            licenses[index].token = token
+            licenses[index].holder = name
+            licenses[index].hardware = machine
+            licenses[index].expiresAt = expiry
+            try save()
+            selectedSerial = target.serial
+            editTarget = nil
+            statusMessage = "Licença \(target.serial) reemitida com os dados alterados. Copie o novo código e envie ao cliente; o código anterior continua tecnicamente válido até expirar."
+        } catch {
+            editErrorMessage = error.localizedDescription
         }
     }
 
