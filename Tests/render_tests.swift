@@ -1087,6 +1087,28 @@ enum RenderTests {
         check(Data(base64Encoded: LicenseToken.defaultPublicKeyBase64)?.count == 32, "licença: chave pública Ed25519 embutida tem 32 bytes")
         check((try? Curve25519.Signing.PublicKey(rawRepresentation: Data(base64Encoded: LicenseToken.defaultPublicKeyBase64)!)) != nil, "licença: chave pública embutida é válida")
         check(!LicenseToken.displayDate(Date()).isEmpty, "licença: formata a data de validade")
+        let revocations = LicenseRevocations(revogadas: ["CP-2026-0009", "CP-2026-0003"], atualizado: Date(timeIntervalSince1970: 1_800_000_000))
+        let revocationsToken = try! LicenseRevocationToken.encode(revocations, privateKey: licenseKey)
+        check(revocationsToken.hasPrefix("CPR1.") && revocationsToken.components(separatedBy: ".").count == 3, "revogações: formato CPR1.<payload>.<assinatura>")
+        let verifiedRevocations = try! LicenseRevocationToken.verify(revocationsToken, publicKeyBase64: public64)
+        check(verifiedRevocations.revogadas == ["CP-2026-0009", "CP-2026-0003"], "revogações: lista preservada e assinatura válida")
+        check(verifiedRevocations.contains("cp-2026-0003") && verifiedRevocations.contains(" CP-2026-0009 ") && !verifiedRevocations.contains("CP-2026-0001"), "revogações: comparação de números sem maiúsculas/espaços")
+        do {
+            _ = try LicenseRevocationToken.verify(revocationsToken, publicKeyBase64: otherKey.publicKey.rawRepresentation.base64EncodedString())
+            check(false, "revogações: chave pública errada devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .invalidSignature, "revogações: assinatura com outra chave é rejeitada")
+        } catch { check(false, "revogações: erro inesperado com chave errada") }
+        do {
+            _ = try LicenseRevocationToken.verify("CP1.abc.def", publicKeyBase64: public64)
+            check(false, "revogações: token malformado devia falhar")
+        } catch let error as LicenseValidationError {
+            check(error == .invalidSignature || error == .malformed, "revogações: token malformado é rejeitado")
+        } catch { check(false, "revogações: erro inesperado em token malformado") }
+        check(LicenseValidationError.revoked.localizedDescription.contains("cancelada"), "licença: mensagem de licença cancelada")
+        let emptyRevocations = LicenseRevocations(revogadas: [], atualizado: Date(timeIntervalSince1970: 1_800_000_000))
+        let emptyRevocationsToken = try! LicenseRevocationToken.encode(emptyRevocations, privateKey: licenseKey)
+        check((try? LicenseRevocationToken.verify(emptyRevocationsToken, publicKeyBase64: public64))?.revogadas.isEmpty == true, "revogações: lista vazia assinada é válida")
 
         check(LicensePolicy.maxUnlicensedPhotosPerJob == 2, "modo limitado: 2 fotografias por trabalho sem licença")
         check(LicensePolicy.allowsPrinting(photoCount: 1, licensed: false), "modo limitado: permite 1 foto sem licença")

@@ -1,5 +1,12 @@
 # Novidades do FotoPrint
 
+## [2.1.0] - 2026-12-21
+
+- **Cancelamento de licenças com revogações assinadas:** o FotoPrint consulta a lista assinada `licencas-revogadas.txt` no GitHub (Ed25519 com a chave pública da app), guarda uma cópia local em `~/Library/Application Support/FotoPrint/revogadas.txt` e recusa licenças canceladas ("Esta licença foi cancelada."), passando ao modo limitado e bloqueando as actualizações dessa licença. Offline usa a última lista descarregada; a ativação de um código cancelado é rejeitada.
+- **Nova app «FotoPrint Licenças»** (`dist/FotoPrint Licenças.app`, código em `LicenseManagerApp/`, build com `Scripts/build_license_app.sh`): gera códigos Ed25519 para um número de série de Mac com validade permanente ou em dias, mostra a lista de licenças geradas (número, titular, Mac, data, validade, estado), permite copiar o código, **cancelar** (com confirmação) e **reativar**, e publica a lista assinada de revogações no GitHub via `gh` (botão **Publicar revogações**; se não houver `gh`, exporta para `~/Library/Application Support/FotoPrintLicencas/revogadas.txt`).
+- Registo das licenças geradas em `~/Library/Application Support/FotoPrintLicencas/registro.json`; inclui as licenças já emitidas (CP-2026-0001, 0003, 0004 e a nova CP-2026-0005 para `GK9DC2QM4H`).
+- **419 testes automáticos** (7 novos para a lista assinada de revogações: formato, assinatura, chave errada, token malformado, comparação de números e lista vazia).
+
 ## [2.0.2] - 2026-12-18
 
 - **Folha das miniaturas sem cabeçalho**: removido o cabeçalho `FOLHA DEMO · <evento>` / `Folha X de N` e a linha divisória; as 9 miniaturas (3×3) passam a aproveitar a página inteira, começando a 20 pt da margem superior, com miniaturas maiores.

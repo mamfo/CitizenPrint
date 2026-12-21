@@ -70,7 +70,7 @@ O driver macOS da Citizen para a CY-02 (`CY.ppd`, versão 1.0.2) tem **papéis d
 - Impressora **Citizen CY-02** com o **driver macOS da Citizen** instalado (o pacote oficial `CY.ppd` 1.0.2) e o rolo de papel de 6″ (ex.: **CY-MS68-A5**, 15×20 cm) carregado.
 - Para compilar: **Command Line Tools** (`swiftc`) e acesso à Internet na primeira compilação (para descarregar o Sparkle); não é necessário o Xcode completo.
 - Ligação à Internet para as actualizações automáticas (o repositório é público, por isso o feed e os ficheiros são descarregados sem credenciais).
-- A app não usa rede para mais nada nem envia fotografias para lado algum: todo o processamento é local.
+- A app usa a rede apenas para as actualizações Sparkle e para consultar a **lista pública assinada de licenças canceladas** no GitHub (`licencas-revogadas.txt`); não envia fotografias nem dados para lado algum: todo o processamento é local.
 
 ---
 
@@ -104,7 +104,7 @@ Testes automáticos do motor de composição (sem interface gráfica):
 ./Tests/run_tests.sh
 ```
 
-Correm **412 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos, números/ficheiros do modo Evento incluindo cópias repetidas, renomeação de fotografias para números incluindo colisões e erros, folha demo horizontal 15×20 sem cabeçalho com 9 miniaturas numeradas por folha e paginação, migração de dados CitizenPrint → FotoPrint, arquivo e exportação CSV/JSON de eventos com cópias e impressões simuladas, validação de licenças Ed25519 e bloqueio ao número de série do Mac, modo limitado) e gravam imagens de verificação em `build/test-output/`.
+Correm **419 verificações** (emparelhamento, disposição automática, folha inteira 15×20, páginas individuais 4×6″/6×4″, deteção da Citizen CY-02 e formatos múltiplos `PR (4x6)x2` / `(6x4)x2` / `(6x8)`, rotação, EXIF, preenchimento sem bordas, divisória da pré-visualização, páginas físicas rodadas, PDF, presets de impressão, ficheiros inválidos, números/ficheiros do modo Evento incluindo cópias repetidas, renomeação de fotografias para números incluindo colisões e erros, folha demo horizontal 15×20 sem cabeçalho com 9 miniaturas numeradas por folha e paginação, migração de dados CitizenPrint → FotoPrint, arquivo e exportação CSV/JSON de eventos com cópias e impressões simuladas, validação de licenças Ed25519 e bloqueio ao número de série do Mac, listas assinadas de revogações, modo limitado) e gravam imagens de verificação em `build/test-output/`.
 
 ---
 
@@ -154,6 +154,7 @@ O total do evento conta os números de fotografias impressos, **incluindo cópia
 - **Sem licença** a app instala-se e funciona com funcionalidade limitada: pode adicionar fotografias, pré-visualizar e imprimir até **2 fotografias por trabalho**. O modo **Evento**, a **exportação PDF** e as **actualizações automáticas** ficam bloqueados. A barra lateral mostra o aviso *Limitado* / *Modo limitado · activar licença…*.
 - **Licença activa** desbloqueia todo o modo Evento, a exportação PDF, impressões sem limite e as actualizações automáticas. A ativação faz-se em **Definições** (`⌘,`): copie o **número de série deste Mac** mostrado aí, cole o código de licença recebido e clique **Ativar licença**.
 - **Segurança:** cada licença é um código `CP1.<payload>.<assinatura>` assinado com **Ed25519** (CryptoKit) e contém o titular, o número de série da licença, o número de série do Mac (`hardware`) e a validade (permanente ou expiração opcional). A app valida a assinatura com a chave pública embutida em `LicenseCore.swift` e recusa licenças de outro Mac, alteradas ou expiradas.
+- **Cancelamento / revogações:** o FotoPrint consulta no GitHub a lista assinada `licencas-revogadas.txt` (Ed25519, chave pública da app), guarda uma cópia em `~/Library/Application Support/FotoPrint/revogadas.txt` e recusa licenças cujo número de licença conste dessa lista ("Esta licença foi cancelada."): a licença activa passa a inválida (modo limitado) e a ativação do código é rejeitada. Offline usa a última lista descarregada; a lista é actualizada pelo **FotoPrint Licenças**.
 - **Actualizações:** o Sparkle só é iniciado e só recebe o feed quando existe uma licença activa; sem licença o item *Verificar Actualizações…* fica desactivado e as verificações automáticas são desligadas.
 - A licença guardada está em `~/Library/Application Support/FotoPrint/licenca.txt` (pode ser removida nas Definições).
 
@@ -176,6 +177,16 @@ Scripts/license.sh inspect "CP1.…"
 ```
 
 Se substituir a chave privada com `keygen`, actualize `LicenseToken.defaultPublicKeyBase64` no código da app e recompile — as licenças emitidas com a chave antiga deixam de ser aceites.
+
+### Gerir licenças: app **FotoPrint Licenças**
+
+Foi criada uma app macOS própria para gerar e gerir as licenças: `dist/FotoPrint Licenças.app` (cópia em `/Applications/FotoPrint Licenças.app`; compilar com `./Scripts/build_license_app.sh`, código em `LicenseManagerApp/`).
+
+- **Gerar:** titular, número de série do Mac, número de licença (sugerido automaticamente: `CP-<ano>-<sequência>`) e validade (permanente ou N dias) → **Gerar licença**. O código `CP1.…` fica logo visível e selecionável, com botão **Copiar código**.
+- **Lista de licenças geradas:** mostra número, titular, Mac, data, validade e estado (**Ativa**, **Cancelada** ou **Expirada**), com as ações **Copiar**, **Cancelar** (com confirmação) e **Reativar**.
+- **Cancelar:** marca a licença como cancelada, gera uma nova lista assinada com as licenças canceladas e tenta publicá-la no GitHub (`mamfo/CitizenPrint`, ficheiro `licencas-revogadas.txt`) usando o GitHub CLI (`gh`) autenticado neste Mac (o botão **Publicar revogações** permite repetir/forçar a publicação). Se `gh` não estiver disponível, a lista assinada fica em `~/Library/Application Support/FotoPrintLicencas/revogadas.txt` e é indicado o caminho; o FotoPrint também aceita uma cópia local em `~/Library/Application Support/FotoPrint/revogadas.txt`.
+- **Registo:** as licenças emitidas ficam guardadas em `~/Library/Application Support/FotoPrintLicencas/registro.json`; a app usa a mesma chave privada em `~/.config/citizenprint/license_ed25519_key`. A chave privada nunca é incluída na app nem no repositório.
+- **No FotoPrint:** depois de publicada a lista de revogações, a licença cancelada deixa de ser aceite na verificação seguinte (ao abrir a app ou em *Verificar Actualizações…* actualiza a lista; offline usa a última lista em cache). A app passa ao modo limitado e as actualizações ficam bloqueadas para essa licença.
 
 ---
 
@@ -234,6 +245,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 ├── .github/workflows/
 │   ├── release.yml              # tag v* → build + testes + appcast assinado + GitHub Release
 │   └── ci.yml                   # build + testes em push/PR
+├── licencas-revogadas.txt       # lista assinada (CPR1) de licenças canceladas, consultada pelo FotoPrint
 ├── CitizenPrint/                # pasta de código histórico (o produto compilado chama-se FotoPrint)
 │   ├── Resources/
 │   │   ├── Info.plist           # bundle id, tipos de documento, chaves do Sparkle, copyright mamfo.net
@@ -264,12 +276,18 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 │   ├── extract_release_notes.py # extrai a secção do CHANGELOG.md para as release notes
 │   ├── make_icon.swift          # gerador do ícone (fotografia impressa + marca mamfo.net; PNG ou .icns via Core Graphics)
 │   ├── license.sh               # utilitário local de licenças (compila/corre license_tool.swift)
-│   └── license_tool.swift       # keygen / issue / inspect de licenças Ed25519
+│   ├── license_tool.swift       # keygen / issue / inspect de licenças Ed25519
+│   └── build_license_app.sh     # compila a app «FotoPrint Licenças» (gestor/gerador de licenças) para dist/
+├── LicenseManagerApp/
+│   ├── Resources/Info.plist
+│   └── Sources/
+│       ├── LicenseAdminApp.swift   # interface da app FotoPrint Licenças (gerar, listar, cancelar, publicar)
+│       └── LicenseAdminModel.swift # registo, geração, cancelamento e publicação de revogações via gh
 ├── Tests/
-│   ├── render_tests.swift       # 412 verificações do motor, eventos, cópias, simulação, folha demo, renomeação e licenças
+│   ├── render_tests.swift       # 419 verificações do motor, eventos, cópias, simulação, folha demo, renomeação e licenças
 │   └── run_tests.sh
 ├── vendor/                      # (gerado, ignorado pelo git) Sparkle.framework + ferramentas
-└── dist/                        # (gerado, ignorado pelo git) FotoPrint.app
+└── dist/                        # (gerado, ignorado pelo git) FotoPrint.app e «FotoPrint Licenças.app»
 ```
 
 ### Notas de implementação
@@ -291,7 +309,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e test
 - **Formato das células (sempre sem margens):** no modo *Lado a lado*, fotos horizontais são recortadas para páginas verticais 10×15 cm; no modo *Empilhadas*, fotos verticais são recortadas para páginas horizontais 15×10 cm. O modo *Automático* evita isso escolhendo a disposição adequada a cada par. No modo **15×20**, o papel tem proporção 3:4 (diferente dos 2:3 das fotos 10×15 cm), pelo que a foto é recortada ~11 % no lado maior para encher a folha. A pré-visualização mostra sempre o resultado antes de imprimir.
 - O mesmo ficheiro não é adicionado duas vezes à lista (fotografias repetidas são ignoradas com aviso).
 - Fechar a janela termina a app; a lista de fotos e os números por escrever não são guardados entre sessões (as preferências, a pasta do evento, o evento activo/arquivado em `eventos.json`, a licença e a configuração de impressão são).
-- **Licenciamento:** o bloqueio da licença baseia-se na assinatura Ed25519 e no número de série do Mac, verificado offline; não há validação online nem revogação remota. A app é distribuída com assinatura *ad-hoc* (código aberto), pelo que a protecção é dissuasora e adequada a clientes normais, não contra engenharia inversa determinada. A chave privada de licenciamento nunca deve ser commitada; guarde uma cópia de segurança em `~/.config/citizenprint/license_ed25519_key`.
+- **Licenciamento:** o bloqueio da licença baseia-se na assinatura Ed25519 e no número de série do Mac; o **cancelamento** usa uma lista assinada publicada em `licencas-revogadas.txt` no GitHub e consultada pelo FotoPrint (com cache local para uso offline). A app é distribuída com assinatura *ad-hoc* (código aberto), pelo que a protecção é dissuasora e adequada a clientes normais, não contra engenharia inversa determinada. A chave privada de licenciamento nunca deve ser commitada; guarde uma cópia de segurança em `~/.config/citizenprint/license_ed25519_key`.
 - **Modo Evento:** os números são procurados apenas na raiz da pasta escolhida, em nomes exactamente numéricos sem zeros à esquerda nem prefixos (`101.jpg` sim; `0101.jpg`/`IMG_0101.jpg` não). Cada linha escrita é uma fotografia/cópia: **números repetidos são aceites e preservados** (grelha, histórico, total do evento e exportação CSV/JSON) para o cliente poder pedir 2 ou mais cópias da mesma foto; a lista de «Não encontradas» mostra cada número em falta uma só vez. A correspondência de extensões segue a ordem de preferência (`jpg`, `jpeg`, `png`, `heic`, `heif`, `tif`, `tiff`, `bmp`, `gif`, `webp`, `jp2`). A **impressão simulada** regista as fotos escolhidas como se fossem impressas (conta no histórico e nos totais; etiqueta `simulada` e `"simulada": true` no JSON), sem abrir o diálogo de impressão nem enviar nada para a impressora; os ficheiros antigos de `eventos.json` sem o campo `simulated` continuam a ser lidos como impressões reais. **Renomear fotos…** altera os nomes originais dos ficheiros de imagem na raiz da pasta (ignora outras extensões e subpastas), por ordem natural do nome, para números sequenciais a partir do número escolhido, mantendo a extensão; usa uma renomeação em duas fases (sem sobrescrever ficheiros) e para imediatamente se houver conflito com um ficheiro/pasta externo. A operação não tem «desfazer» — faça cópia se precisar dos nomes originais. A **folha demo 15×20 cm** usa todas as fotografias numeradas da raiz da pasta (ordenadas pelo número), uma página 8×6″ horizontal (20×15 cm) por cada 9 miniaturas (3×3), com o número de cada foto numa etiqueta azul e **sem cabeçalho** (a grelha começa a 20 pt do topo); imprime no papel `(6x8)` da CY-02 na horizontal (ou 8×6″ genérico) e não entra no total/histórico do evento. O evento activo e os eventos terminados ficam em `~/Library/Application Support/FotoPrint/eventos.json`; o ficheiro de totais só é gravado quando termina o evento.
 - A assinatura da app é *ad-hoc* (sem conta Apple Developer). O Sparkle aceita actualizações autenticadas por EdDSA; se a app for instalada noutro Mac, poderá ser necessário abrir com *botão direito → Abrir* na primeira vez.
 - O repositório tem de continuar **público** para que o feed e os downloads das releases funcionem sem credenciais nas apps instaladas.

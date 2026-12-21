@@ -38,6 +38,7 @@ enum LicenseValidationError: LocalizedError, Equatable {
     case otherMachine(licensed: String, current: String)
     case missingMachineSerial
     case expired(Date)
+    case revoked
 
     var errorDescription: String? {
         switch self {
@@ -58,6 +59,8 @@ enum LicenseValidationError: LocalizedError, Equatable {
             return "Não foi possível ler o número de série deste Mac para validar a licença."
         case .expired(let date):
             return "A licença expirou em \(LicenseToken.displayDate(date))."
+        case .revoked:
+            return "Esta licença foi cancelada."
         }
     }
 }
@@ -171,6 +174,58 @@ enum LicenseToken {
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter.string(from: date)
+    }
+}
+
+// MARK: - Lista de licenças canceladas (revogadas)
+
+/// Lista assinada das licenças canceladas no gestor de licenças. É publicada no
+/// repositório (`licencas-revogadas.txt`) e consultada pelo FotoPrint para invalidar
+/// licenças canceladas.
+struct LicenseRevocations: Codable, Equatable {
+    var v: Int
+    var revogadas: [String]
+    var atualizado: Date
+
+    init(v: Int = 1, revogadas: [String], atualizado: Date = Date()) {
+        self.v = v
+        self.revogadas = revogadas
+        self.atualizado = atualizado
+    }
+
+    func contains(_ serial: String) -> Bool {
+        let needle = serial.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return revogadas.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == needle }
+    }
+}
+
+enum LicenseRevocationToken {
+    static let prefix = "CPR1"
+    static let currentVersion = 1
+
+    static func encode(_ payload: LicenseRevocations, privateKey: Curve25519.Signing.PrivateKey) throws -> String {
+        let data = try LicenseToken.makeEncoder().encode(payload)
+        let signature = try privateKey.signature(for: data)
+        return "\(prefix).\(LicenseToken.base64URLEncode(data)).\(LicenseToken.base64URLEncode(signature))"
+    }
+
+    static func verify(_ token: String, publicKeyBase64: String = LicenseToken.defaultPublicKeyBase64) throws -> LicenseRevocations {
+        let compact = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !compact.isEmpty else { throw LicenseValidationError.empty }
+        let components = compact.components(separatedBy: ".")
+        guard components.count == 3, components[0] == prefix,
+              let payloadData = LicenseToken.base64URLDecode(components[1]), !payloadData.isEmpty,
+              let signature = LicenseToken.base64URLDecode(components[2]), signature.count == 64,
+              let keyData = Data(base64Encoded: publicKeyBase64),
+              let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: keyData),
+              publicKey.isValidSignature(signature, for: payloadData) else {
+            throw LicenseValidationError.invalidSignature
+        }
+        guard let payload = try? LicenseToken.makeDecoder().decode(LicenseRevocations.self, from: payloadData) else {
+            throw LicenseValidationError.malformed
+        }
+        guard payload.v == currentVersion else { throw LicenseValidationError.unsupportedVersion }
+        return payload
     }
 }
 

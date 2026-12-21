@@ -21,17 +21,53 @@ enum LicenseActivationError: LocalizedError {
 final class LicenseManager: ObservableObject {
     static let shared = LicenseManager()
 
+    static let revocationsURL = URL(string: "https://raw.githubusercontent.com/mamfo/CitizenPrint/main/licencas-revogadas.txt")!
+
     @Published private(set) var status: LicenseStatus = .unlicensed
 
     /// Número de série do hardware deste Mac (usado para bloquear a licença).
     let hardwareSerial: String
 
     private let storageURL = AppPaths.licenseFileURL
+    private var revokedSerials: Set<String> = []
 
     private init() {
         AppPaths.migrateLegacyDataIfNeeded()
         hardwareSerial = Self.readHardwareSerial()
+        loadCachedRevocations()
         loadStoredLicense()
+        Task { [weak self] in
+            await self?.refreshRevocationList()
+        }
+    }
+
+    /// Atualiza a lista assinada de licenças canceladas a partir do GitHub.
+    /// Se a licença ativa estiver cancelada, passa imediatamente para o modo limitado.
+    func refreshRevocationList() async {
+        var request = URLRequest(url: Self.revocationsURL)
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse,
+              (200...299).contains(http.statusCode),
+              let token = String(data: data, encoding: .utf8),
+              let revocations = try? LicenseRevocationToken.verify(token) else {
+            return
+        }
+        _ = try? AppPaths.ensureSupportDirectory()
+        try? token.data(using: .utf8)?.write(to: AppPaths.revocationsCacheURL, options: .atomic)
+        revokedSerials = Set(revocations.revogadas.map { $0.uppercased() })
+        loadStoredLicense()
+    }
+
+    private func loadCachedRevocations() {
+        guard let token = try? String(contentsOf: AppPaths.revocationsCacheURL, encoding: .utf8),
+              let revocations = try? LicenseRevocationToken.verify(token) else { return }
+        revokedSerials = Set(revocations.revogadas.map { $0.uppercased() })
+    }
+
+    private func isRevoked(_ payload: LicensePayload) -> Bool {
+        revokedSerials.contains(payload.serial.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
     }
 
     var isLicensed: Bool { status.isActive }
@@ -69,6 +105,9 @@ final class LicenseManager: ObservableObject {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let payload = try LicenseToken.verify(trimmed, hardwareSerial: hardwareSerial, now: Date())
+            if isRevoked(payload) {
+                return .failure(.validation(.revoked))
+            }
             do {
                 try AppPaths.ensureSupportDirectory()
                 try trimmed.write(to: storageURL, atomically: true, encoding: .utf8)
@@ -101,7 +140,11 @@ final class LicenseManager: ObservableObject {
         }
         do {
             let payload = try LicenseToken.verify(trimmed, hardwareSerial: hardwareSerial, now: Date())
-            setStatus(.init(state: .active(payload)))
+            if isRevoked(payload) {
+                setStatus(.init(state: .invalid(LicenseValidationError.revoked.localizedDescription)))
+            } else {
+                setStatus(.init(state: .active(payload)))
+            }
         } catch let error as LicenseValidationError {
             setStatus(.init(state: .invalid(error.localizedDescription)))
         } catch {

@@ -72,6 +72,10 @@ enum AppPaths {
     static var licenseFileURL: URL {
         supportDirectory.appendingPathComponent("licenca.txt")
     }
+
+    static var revocationsCacheURL: URL {
+        supportDirectory.appendingPathComponent("revogadas.txt")
+    }
 }
 
 // MARK: - Eventos
